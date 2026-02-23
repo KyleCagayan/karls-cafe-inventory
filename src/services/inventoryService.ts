@@ -1,5 +1,5 @@
 // src/services/inventoryService.ts
-import { db } from "./firestore";
+import { db } from "../../firestore";
 import type { InventoryItem } from "../models/InventoryItem";
 import {
   collection,
