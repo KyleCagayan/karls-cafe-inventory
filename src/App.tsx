@@ -1,18 +1,16 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
 import './App.css'
 import AddItem from './AddItem'
+import InventoryList from './components/InventoryList'
 
 function App() {
-  const [count, setCount] = useState(0)
 
   return (
-    <>
-      <div className="text-9xl text-amber-700">Karl's Cafe</div>
+    <div className='flex flex-col justify-center'>
+      <div className="text-5xl">Karl's Cafe</div>
+      <InventoryList />
       <AddItem />
 
-    </>
+    </div>
   )
 }
 

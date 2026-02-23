@@ -23,27 +23,29 @@ export default function AddItem() {
   };
 
   return (
-    <div className="p-4">
-      <input
-        className="border p-2"
-        placeholder="Item name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
+    <div className="w-full flex justify-center">
+      <div className="flex flex-col sm:flex-row items-center gap-2 w-full max-w-lg px-4">
+        <input
+          className="border p-2 rounded w-full sm:w-auto"
+          placeholder="Item name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
 
-      <input
-        type="number"
-        className="border p-2 ml-2"
-        value={quantity}
-        onChange={(e) => setQuantity(Number(e.target.value))}
-      />
+        <input
+          type="number"
+          className="border p-2 rounded w-full sm:w-24"
+          value={quantity}
+          onChange={(e) => setQuantity(Number(e.target.value))}
+        />
 
-      <button
-        className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
-        onClick={handleSubmit}
-      >
-        Add
-      </button>
+        <button
+          className="bg-blue-500 hover:bg-blue-700 text-white font-bold rounded p-2 w-full sm:w-auto"
+          onClick={handleSubmit}
+        >
+          Add
+        </button>
+      </div>
     </div>
   );
 }
