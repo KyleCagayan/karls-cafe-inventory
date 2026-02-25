@@ -27,7 +27,7 @@ export default function InventoryList() {
   }, []);
 
   return (
-    <div className="flex flex-col items-center mt-4">
+    <div className="flex flex-col items-center">
         {items.map((item) => (
         <Item
             key={item.id}
