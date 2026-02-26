@@ -7,6 +7,7 @@ interface InventoryItem {
   id: string;
   name: string;
   quantity: number;
+  lowThreshold: number;
 }
 
 export default function InventoryList() {
@@ -34,6 +35,7 @@ export default function InventoryList() {
             id={item.id}
             name={item.name}
             quantity={item.quantity}
+            lowThreshold={item.lowThreshold}
         />
         ))}
     </div>

@@ -17,7 +17,6 @@ export default function AddItem() {
     const fetchCategories = async () => {
       const snapshot = await getDocs(collection(db, "categories"));
       const data = snapshot.docs.map((doc) => doc.data().name);
-      console.log(data)
       setCategories(data);
     };
     fetchCategories();
