@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import Item from "./Item";
-import { db } from "../../firestore";
+import { db } from "../firestore";
 
 interface InventoryItem {
   id: string;

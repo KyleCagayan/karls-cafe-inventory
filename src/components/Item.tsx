@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
-import { db } from "../../firestore";
+import { db } from "../firestore";
 
 interface ItemProps {
   id: string;
