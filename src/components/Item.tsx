@@ -18,7 +18,7 @@ export default function Item({
   const [qty, setQty] = useState(quantity);
   const [loading, setLoading] = useState(false);
 
-  const isOut = qty === 0;
+  // const isOut = qty === 0;
   const isLow = qty > 0 && qty <= lowThreshold;
 
   console.log(lowThreshold);

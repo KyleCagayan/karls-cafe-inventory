@@ -6,13 +6,11 @@ export default function AddItem() {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState(0);
 
-  // category state
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("");
   const [newCategory, setNewCategory] = useState("");
   const [addingNewCategory, setAddingNewCategory] = useState(false);
 
-  // fetch existing categories
   useEffect(() => {
     const fetchCategories = async () => {
       const snapshot = await getDocs(collection(db, "categories"));
@@ -37,12 +35,8 @@ export default function AddItem() {
 
     let finalCategory = selectedCategory || "Misc";
 
-    // If adding new category
     if (addingNewCategory && newCategory) {
-      await addDoc(collection(db, "categories"), {
-        name: newCategory,
-      });
-
+      await addDoc(collection(db, "categories"), { name: newCategory });
       finalCategory = newCategory;
       setCategories((prev) => [...prev, newCategory]);
     }
@@ -65,57 +59,75 @@ export default function AddItem() {
   };
 
   return (
-    <div className="w-full flex items-center justify-center">
+    <div className="w-full flex justify-center">
       <div className="flex flex-col sm:flex-row gap-2 w-full max-w-2xl">
 
         {/* Item Name */}
-        <input
-          className="border p-2 rounded w-full sm:flex-1"
-          placeholder="Item name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+        <div className="w-full sm:w-[40%]">
+          <input
+            className="border p-2 rounded w-full"
+            placeholder="Item name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
 
         {/* Quantity */}
-        <input
-          type="number"
-          className="border p-2 rounded w-full sm:w-24"
-          value={quantity}
-          onChange={(e) => setQuantity(Number(e.target.value))}
-        />
-
-        {/* Category Dropdown */}
-        <select
-          className="border p-2 rounded w-full sm:w-40"
-          value={selectedCategory}
-          onChange={(e) => handleCategoryChange(e.target.value)}
-        >
-          <option value="">Select category</option>
-          {categories.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-          <option value="__new__">➕ Add new</option>
-        </select>
-
-        {/* New Category Input */}
-        {addingNewCategory && (
+        <div className="w-full sm:w-[15%] shrink-0">
           <input
-            className="border p-2 rounded w-full sm:w-40"
-            placeholder="New category"
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value)}
+            type="number"
+            className="border p-2 rounded w-full"
+            value={quantity}
+            onChange={(e) => setQuantity(Number(e.target.value))}
           />
-        )}
+        </div>
+
+        {/* Category Dropdown or New Category */}
+        <div className="w-full sm:w-[30%] fshrink-0">
+          {!addingNewCategory ? (
+            <select
+              className="border p-2 rounded w-full"
+              value={selectedCategory}
+              onChange={(e) => handleCategoryChange(e.target.value)}
+            >
+              <option value="">Select category</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+              <option value="__new__">➕ Add new</option>
+            </select>
+          ) : (
+            <div className="flex gap-2 items-center w-full">
+              <input
+                className="border p-2 rounded flex-1 min-w-0"
+                placeholder="New category"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+              />
+              <button
+                className="text-gray-500 font-bold px-2 shrink-0"
+                onClick={() => {
+                  setAddingNewCategory(false);
+                  setNewCategory("");
+                  setSelectedCategory("");
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Add Button */}
-        <button
-          className="bg-blue-500 hover:bg-blue-700 text-white font-bold rounded p-2 w-full sm:w-24"
-          onClick={handleSubmit}
-        >
-          Add
-        </button>
+        <div className="w-full sm:w-[15%] shrink-0">
+          <button
+            className="bg-blue-500 hover:bg-blue-700 text-white font-bold rounded p-2 w-full"
+            onClick={handleSubmit}
+          >
+            Add
+          </button>
+        </div>
+
       </div>
     </div>
   );
