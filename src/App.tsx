@@ -19,8 +19,9 @@ function App() {
 
   return (
     <div className="flex flex-col justify-center p-4 bg-[#F9FAFB] w-full">
-      <div className="self-center text-5xl">Karl's Cafe</div>
-      <hr className="my-4 border-t border-gray-300" />
+      <div className="text-5xl text-left sm:text-center py-5">
+        Karl's Cafe
+      </div>
       <InventoryList categories={categories} />
       <hr className="my-4 border-t border-gray-300" />
       <AddItem categories={categories} setCategories={setCategories} />
