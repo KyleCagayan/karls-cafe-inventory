@@ -18,7 +18,7 @@ function App() {
   }, []);
 
   return (
-    <div className="flex flex-col justify-center p-4 bg-[#F9FAFB] min-h-screen w-full">
+    <div className="flex flex-col justify-center p-4 bg-[#F9FAFB] w-full">
       <div className="self-center text-5xl">Karl's Cafe</div>
       <hr className="my-4 border-t border-gray-300" />
       <InventoryList categories={categories} />
