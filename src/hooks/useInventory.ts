@@ -1,26 +1,17 @@
-import {
-  collection,
-  addDoc,
-  updateDoc,
-  doc,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "../firestore";
+import { useEffect, useState } from "react";
+import { fetchInventory } from "../services/inventoryService";
 
-export const addInventoryItem = async (data: any) => {
-  return await addDoc(collection(db, "inventory"), {
-    ...data,
-    createdAt: serverTimestamp(),
-    lastUpdated: serverTimestamp(),
-  });
-};
+export function useInventory() {
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-export const updateInventoryQuantity = async (
-  id: string,
-  quantity: number
-) => {
-  return await updateDoc(doc(db, "inventory", id), {
-    quantity,
-    lastUpdated: serverTimestamp(),
-  });
-};
+  useEffect(() => {
+    fetchInventory().then((data) => {
+      console.log("Fetched Items: ", data)
+      setItems(data);
+      setLoading(false);
+    });
+  }, []);
+
+  return { items, loading };
+}

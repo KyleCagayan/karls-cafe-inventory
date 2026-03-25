@@ -21,8 +21,6 @@ export default function Item({
   // const isOut = qty === 0;
   const isLow = qty > 0 && qty <= lowThreshold;
 
-  console.log(lowThreshold);
-
   const updateQuantity = async (newQty: number) => {
     setQty(newQty); // optimistic UI
     setLoading(true);
