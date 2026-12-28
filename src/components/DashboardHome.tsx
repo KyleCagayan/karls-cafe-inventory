@@ -314,7 +314,7 @@ export default function DashboardHome({
                     label: row.category,
                     value: row.amount,
                     displayValue: formatCurrency(row.amount, activeCurrency),
-                    color: "bg-sky-600",
+                    color: "bg-maroon-700",
                   }))}
                   maxValue={maxCategoryValue}
                 />
@@ -339,7 +339,7 @@ function MetricCard({
   tone?: "neutral" | "warning" | "danger";
 }) {
   const marker = {
-    neutral: "bg-emerald-600",
+    neutral: "bg-maroon-700",
     warning: "bg-amber-500",
     danger: "bg-rose-500",
   };
@@ -446,7 +446,7 @@ function StockMovementChart({
   return (
     <div>
       <div className="mb-5 flex flex-wrap gap-4 text-xs text-slate-600">
-        <ChartLegend color="bg-emerald-600" label="Increases" />
+        <ChartLegend color="bg-maroon-700" label="Increases" />
         <ChartLegend color="bg-rose-500" label="Decreases" />
       </div>
       <div className="grid min-h-52 grid-cols-7 items-end gap-2 sm:gap-4">
@@ -454,7 +454,7 @@ function StockMovementChart({
           <div key={row.date} className="min-w-0 text-center">
             <div className="flex h-36 items-end justify-center gap-1">
               <div
-                className="w-3 rounded-t bg-emerald-600 sm:w-5"
+                className="w-3 rounded-t bg-maroon-700 sm:w-5"
                 style={{
                   height: barHeight(row.increases, maximum),
                 }}

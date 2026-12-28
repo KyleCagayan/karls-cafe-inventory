@@ -253,7 +253,7 @@ export default function StockManagement({
             )}
             {submitMessage && (
               <p
-                className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+                className="rounded-lg bg-maroon-50 px-3 py-2 text-sm text-maroon-800"
                 role="status"
               >
                 {submitMessage}

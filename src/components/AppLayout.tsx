@@ -103,7 +103,7 @@ function NavLinks({
                 : "w-full"
             } ${
               active
-                ? "bg-emerald-500/15 text-emerald-300"
+                ? "bg-maroon-800 text-maroon-100"
                 : "text-slate-400 hover:bg-white/5 hover:text-white"
             }`}
           >
@@ -140,10 +140,10 @@ export default function AppLayout({
   const email = user.email ?? "Cafe team";
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-slate-950 text-white lg:flex">
+    <div className="min-h-screen bg-maroon-50 text-slate-900 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-maroon-950 text-white lg:flex">
         <div className="flex h-[76px] items-center gap-3 border-b border-white/10 px-6">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-sm font-bold text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-maroon-700 text-sm font-bold text-white">
             KC
           </div>
           <div>
@@ -175,7 +175,7 @@ export default function AppLayout({
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-xs font-bold text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-maroon-700 text-xs font-bold text-white">
               KC
             </div>
             <span className="text-sm font-semibold text-slate-900">

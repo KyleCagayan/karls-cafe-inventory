@@ -70,10 +70,10 @@ export default function LoginScreen() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-maroon-50 px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-700 text-sm font-bold text-white shadow-sm">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-maroon-700 text-sm font-bold text-white shadow-sm">
             KC
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-950">
@@ -122,7 +122,7 @@ export default function LoginScreen() {
                 type="button"
                 disabled={loading || resetLoading}
                 onClick={() => void handlePasswordReset()}
-                className="text-sm font-medium text-emerald-800 underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                className="text-sm font-medium text-maroon-800 underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {resetLoading ? "Sending reset link…" : "Forgot password?"}
               </button>
@@ -134,7 +134,7 @@ export default function LoginScreen() {
               </p>
             )}
             {message && (
-              <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+              <p className="rounded-lg bg-maroon-50 px-3 py-2 text-sm text-maroon-800" role="status">
                 {message}
               </p>
             )}

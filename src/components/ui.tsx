@@ -12,7 +12,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const buttonStyles = {
   primary:
-    "bg-emerald-700 text-white shadow-sm hover:bg-emerald-800 disabled:bg-emerald-300",
+    "bg-maroon-700 text-white shadow-sm hover:bg-maroon-800 disabled:bg-maroon-300",
   secondary:
     "border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 disabled:text-slate-400",
   ghost: "text-slate-600 hover:bg-slate-100 disabled:text-slate-400",
@@ -25,7 +25,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
-      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed ${buttonStyles[variant]} ${className}`}
+      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed ${buttonStyles[variant]} ${className}`}
       {...props}
     />
   );
@@ -37,7 +37,7 @@ export function TextInput({
 }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 disabled:bg-slate-50 ${className}`}
+      className={`min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-maroon-600 focus:ring-2 focus:ring-maroon-600/15 disabled:bg-slate-50 ${className}`}
       {...props}
     />
   );
@@ -49,7 +49,7 @@ export function SelectInput({
 }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
-      className={`min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 disabled:bg-slate-50 ${className}`}
+      className={`min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition focus:border-maroon-600 focus:ring-2 focus:ring-maroon-600/15 disabled:bg-slate-50 ${className}`}
       {...props}
     />
   );
@@ -80,7 +80,7 @@ export function Badge({
 }) {
   const tones = {
     neutral: "bg-slate-100 text-slate-600",
-    success: "bg-emerald-50 text-emerald-700",
+    success: "bg-maroon-50 text-maroon-700",
     warning: "bg-amber-50 text-amber-700",
     danger: "bg-rose-50 text-rose-700",
   };
@@ -109,7 +109,7 @@ export function PageHeader({
     <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         {eyebrow && (
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-maroon-700">
             {eyebrow}
           </p>
         )}
@@ -135,7 +135,7 @@ export function LoadingState({ label = "Loading inventory…" }: { label?: strin
       className="flex min-h-48 items-center justify-center gap-3 text-sm text-slate-500"
       role="status"
     >
-      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-700" />
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-maroon-700" />
       {label}
     </div>
   );

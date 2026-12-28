@@ -1,5 +1,19 @@
 @import "tailwindcss";
 
+@theme {
+  --color-maroon-50: #fbf5f6;
+  --color-maroon-100: #f6e8eb;
+  --color-maroon-200: #eecfd6;
+  --color-maroon-300: #dfaab7;
+  --color-maroon-400: #c8798e;
+  --color-maroon-500: #a84c67;
+  --color-maroon-600: #87334e;
+  --color-maroon-700: #69243c;
+  --color-maroon-800: #501b30;
+  --color-maroon-900: #3b1424;
+  --color-maroon-950: #260c17;
+}
+
 @layer base {
   :root {
     font-family:
@@ -8,7 +22,7 @@
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     color: #0f172a;
-    background: #f8fafc;
+    background: #ffffff;
     font-weight: 400;
   }
 
@@ -26,6 +40,11 @@
   input,
   select {
     font: inherit;
+  }
+
+  ::selection {
+    color: #260c17;
+    background: #eecfd6;
   }
 }
 
