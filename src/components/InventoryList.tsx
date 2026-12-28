@@ -93,9 +93,9 @@ export default function InventoryList({
           }
         />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left">
-            <thead className="bg-white text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="overflow-x-hidden md:overflow-x-auto">
+          <table className="w-full table-fixed text-left md:min-w-[640px] md:table-auto">
+            <thead className="hidden bg-white text-xs font-semibold uppercase tracking-wide text-slate-500 md:table-header-group">
               <tr>
                 <th scope="col" className="px-4 py-3 sm:px-6">Item</th>
                 <th scope="col" className="hidden px-4 py-3 sm:table-cell">Category</th>
