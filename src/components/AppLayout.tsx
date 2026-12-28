@@ -157,7 +157,7 @@ export default function AppLayout({
         </p>
         <NavLinks activePage={activePage} onNavigate={onNavigate} />
 
-        <div className="mt-auto border-t border-white/10 p-4">
+        <div className="sticky bottom-0 z-10 mt-auto border-t border-white/10 bg-maroon-950 p-4">
           <div className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-xs font-bold uppercase text-slate-200">
               {email.slice(0, 1)}
