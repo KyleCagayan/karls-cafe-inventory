@@ -1,17 +1,58 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { fetchInventory } from "../services/inventoryService";
+import type { InventoryItem } from "../types/inventory";
 
 export function useInventory() {
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchInventory().then((data) => {
-      console.log("Fetched Items: ", data)
-      setItems(data);
-      setLoading(false);
-    });
+    let active = true;
+
+    const loadInventory = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const data = await fetchInventory();
+        if (active) setItems(data);
+      } catch (error) {
+        console.error("Failed to load inventory", error);
+        if (active) {
+          setError(
+            error instanceof Error
+              ? `Inventory could not be loaded: ${error.message}`
+              : "Inventory could not be loaded.",
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadInventory();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  return { items, loading };
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await fetchInventory();
+      setItems(data);
+    } catch (error) {
+      console.error("Failed to refresh inventory", error);
+      setError(
+        error instanceof Error
+          ? `Inventory could not be loaded: ${error.message}`
+          : "Inventory could not be loaded.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  return { items, loading, error, refresh };
 }

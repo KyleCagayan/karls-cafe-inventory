@@ -1,21 +1,30 @@
 import { useEffect, useState } from "react";
-import { collection, getDocs } from "firebase/firestore";
-import { db } from "../firestore";
+import { fetchCategories } from "../services/categoryService";
+import type { Category } from "../types/dataModels";
 
 export function useCategories(userId: string | undefined) {
-  const [categories, setCategories] = useState<string[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!userId) return;
 
-    const fetchCategories = async () => {
-      const snapshot = await getDocs(collection(db, "categories"));
-      const data = snapshot.docs.map((doc) => doc.data().name);
-      setCategories(data);
+    const loadCategories = async () => {
+      setError("");
+      try {
+        setCategories(await fetchCategories());
+      } catch (error) {
+        console.error("Failed to load categories", error);
+        setError(
+          error instanceof Error
+            ? `Categories could not be loaded: ${error.message}`
+            : "Categories could not be loaded.",
+        );
+      }
     };
 
-    fetchCategories();
+    void loadCategories();
   }, [userId]);
 
-  return { categories, setCategories };
+  return { categories, setCategories, error };
 }

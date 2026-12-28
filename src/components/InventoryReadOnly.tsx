@@ -1,8 +1,9 @@
 import type { InventoryItem } from "../types/inventory";
 import { useInventory } from "../hooks/useInventory";
+import { Badge, Card, EmptyState, LoadingState } from "./ui";
 
 export default function InventoryReadOnly() {
-  const { items } = useInventory();
+  const { items, loading, error } = useInventory();
 
   // Group items by category
   const grouped: Record<string, InventoryItem[]> = items.reduce(
@@ -15,34 +16,60 @@ export default function InventoryReadOnly() {
   );
 
   return (
-    <div className="max-w-3xl mx-auto p-4 space-y-6">
-      {Object.entries(grouped).map(([category, categoryItems]) => (
-        <div key={category}>
-          <h2 className="text-lg font-semibold border-b pb-1 mb-2">
-            {category}
-          </h2>
-
-          <ul className="space-y-1">
-            {categoryItems.map((item) => (
-              <li
-                key={item.id}
-                className={`flex justify-between border rounded p-2 ${
-                  item.quantity === 0
-                    ? "bg-red-50"
-                    : item.quantity <= item.lowThreshold
-                    ? "bg-yellow-50"
-                    : ""
-                }`}
-              >
-                <span>{item.name}</span>
-                <span>
-                  {item.quantity} {item.unit}
-                </span>
-              </li>
-            ))}
-          </ul>
+    <Card className="overflow-hidden">
+      {error ? (
+        <p className="p-6 text-sm text-rose-700" role="alert">{error}</p>
+      ) : loading ? (
+        <LoadingState />
+      ) : items.length === 0 ? (
+        <EmptyState
+          title="Your inventory is empty"
+          description="Items will appear here after they are added to the inventory."
+        />
+      ) : (
+        <div className="divide-y divide-slate-100">
+          {Object.entries(grouped).map(([category, categoryItems]) => (
+            <section key={category} className="p-4 sm:p-6">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="font-semibold text-slate-900">{category}</h2>
+                <Badge>{categoryItems.length} items</Badge>
+              </div>
+              <ul className="divide-y divide-slate-100">
+                {categoryItems.map((item) => (
+                  <ReadOnlyItem key={item.id} item={item} />
+                ))}
+              </ul>
+            </section>
+          ))}
         </div>
-      ))}
-    </div>
+      )}
+    </Card>
+  );
+}
+
+function ReadOnlyItem({ item }: { item: InventoryItem }) {
+  const tone =
+    item.quantity <= 0
+      ? "danger"
+      : item.quantity <= item.lowThreshold
+        ? "warning"
+        : "success";
+  const status =
+    item.quantity <= 0
+      ? "Out of stock"
+      : item.quantity <= item.lowThreshold
+        ? "Low stock"
+        : "In stock";
+
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <span className="text-sm font-medium text-slate-800">{item.name}</span>
+      <div className="flex items-center gap-3">
+        <span className="text-sm tabular-nums text-slate-600">
+          {item.quantity} {item.unit}
+        </span>
+        <Badge tone={tone}>{status}</Badge>
+      </div>
+    </li>
   );
 }

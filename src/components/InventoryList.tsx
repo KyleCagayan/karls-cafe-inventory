@@ -1,37 +1,16 @@
-import { useEffect, useState } from "react";
-import { collection, getDocs } from "firebase/firestore";
+import { useState } from "react";
 import Item from "./Item";
-import { db } from "../firestore";
-
-interface InventoryItem {
-  id: string;
-  name: string;
-  quantity: number;
-  lowThreshold: number;
-  category: string;
-}
+import { useInventory } from "../hooks/useInventory";
+import { Badge, Card, EmptyState, LoadingState, SelectInput, TextInput } from "./ui";
 
 interface InventoryListProps {
   categories: string[];
 }
 
 export default function InventoryList({ categories }: InventoryListProps) {
-  const [items, setItems] = useState<InventoryItem[]>([]);
+  const { items, loading, error } = useInventory();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
-
-  const fetchItems = async () => {
-    const snapshot = await getDocs(collection(db, "inventory"));
-    const data = snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    })) as InventoryItem[];
-    setItems(data);
-  };
-
-  useEffect(() => {
-    fetchItems();
-  }, []);
 
   const filteredItems = items.filter((item) => {
     const matchesCategory =
@@ -44,45 +23,94 @@ export default function InventoryList({ categories }: InventoryListProps) {
   });
 
   return (
-    <div className="flex flex-col items-center w-full">
-      {/* Search */}
-      <input
-        type="text"
-        placeholder="Search..."
-        className="border p-2 rounded w-full max-w-2xl mb-2"
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-      />
+    <Card className="overflow-hidden">
+      <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div>
+          <h2 className="font-semibold text-slate-900">Inventory items</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Search, filter, and update on-hand quantities.
+          </p>
+        </div>
+        <Badge>{items.length} items</Badge>
+      </div>
 
-      {/* Pills row */}
-      <div className="flex space-x-2 overflow-x-auto pb-2 scrollbar-hide w-full max-w-2xl mb-4">
-        {["All Items", ...categories].map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`flex-shrink-0 px-4 py-1 rounded-full border ${
-              selectedCategory === cat
-                ? "bg-blue-500 text-white border-blue-500"
-                : "bg-gray-100 text-gray-700 border-gray-300"
-            }`}
+      <div className="grid gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_220px] sm:px-6">
+        <div className="relative">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
           >
-            {cat}
-          </button>
-        ))}
+            <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" strokeWidth="1.7" />
+            <path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+          <TextInput
+            type="search"
+            aria-label="Search inventory"
+            placeholder="Search inventory…"
+            className="pl-9"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+          />
+        </div>
+        <SelectInput
+          aria-label="Filter by category"
+          value={selectedCategory}
+          onChange={(event) => setSelectedCategory(event.target.value)}
+        >
+          <option value="">All categories</option>
+          {categories.map((category) => (
+            <option key={category} value={category}>
+              {category}
+            </option>
+          ))}
+        </SelectInput>
       </div>
 
-      {/* Item list */}
-      <div className="flex flex-col items-center w-full">
-        {filteredItems.map((item) => (
-          <Item
-            key={item.id}
-            id={item.id}
-            name={item.name}
-            quantity={item.quantity}
-            lowThreshold={item.lowThreshold}
-          />
-        ))}
-      </div>
-    </div>
+      {error ? (
+        <p className="p-6 text-sm text-rose-700" role="alert">
+          {error}
+        </p>
+      ) : loading ? (
+        <LoadingState />
+      ) : filteredItems.length === 0 ? (
+        <EmptyState
+          title={items.length === 0 ? "Your inventory is empty" : "No items found"}
+          description={
+            items.length === 0
+              ? "Add your first item to start tracking stock at your cafe."
+              : "Try changing the search term or category filter."
+          }
+        />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left">
+            <thead className="bg-white text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <tr>
+                <th scope="col" className="px-4 py-3 sm:px-6">Item</th>
+                <th scope="col" className="hidden px-4 py-3 sm:table-cell">Category</th>
+                <th scope="col" className="px-4 py-3">On hand</th>
+                <th scope="col" className="hidden px-4 py-3 md:table-cell">Status</th>
+                <th scope="col" className="px-4 py-3 text-right">Adjust</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredItems.map((item) => (
+                <Item
+                  key={item.id}
+                  id={item.id}
+                  name={item.name}
+                  quantity={item.quantity}
+                  lowThreshold={item.lowThreshold}
+                  category={item.category}
+                  unit={item.unit}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   );
 }

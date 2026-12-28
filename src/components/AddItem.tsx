@@ -1,118 +1,156 @@
 import { useState } from "react";
-import { collection, addDoc } from "firebase/firestore";
-import { db } from "../firestore";
+import type { FormEvent, Dispatch, SetStateAction } from "react";
+import { addCategory } from "../services/categoryService";
+import { addInventoryItem } from "../services/inventoryService";
+import type { Category } from "../types/dataModels";
+import { Button, SelectInput, TextInput } from "./ui";
 
 interface AddItemProps {
-  categories: string[];
-  setCategories: React.Dispatch<React.SetStateAction<string[]>>;
+  categories: Category[];
+  setCategories: Dispatch<SetStateAction<Category[]>>;
+  onComplete: () => void;
 }
 
-export default function AddItem({ categories, setCategories }: AddItemProps) {
+export default function AddItem({
+  categories,
+  setCategories,
+  onComplete,
+}: AddItemProps) {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState(0);
-  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [newCategory, setNewCategory] = useState("");
   const [addingNewCategory, setAddingNewCategory] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const handleCategoryChange = (value: string) => {
     if (value === "__new__") {
       setAddingNewCategory(true);
-      setSelectedCategory("");
+      setSelectedCategoryId("");
     } else {
       setAddingNewCategory(false);
-      setSelectedCategory(value);
+      setSelectedCategoryId(value);
     }
   };
 
-  const handleSubmit = async () => {
-    if (!name) return;
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!name.trim() || saving) return;
 
-    let finalCategory = selectedCategory || "Misc";
+    let finalCategoryId = selectedCategoryId;
+    let finalCategory =
+      categories.find((category) => category.id === selectedCategoryId)
+        ?.name ?? "Misc";
+    setSaving(true);
+    setError("");
 
-    if (addingNewCategory && newCategory) {
-      await addDoc(collection(db, "categories"), { name: newCategory });
-      finalCategory = newCategory;
-      setCategories((prev) => [...prev, newCategory]);
+    try {
+      if (addingNewCategory && newCategory.trim()) {
+        const categoryId = await addCategory(newCategory);
+        finalCategoryId = categoryId;
+        finalCategory = newCategory.trim();
+        setCategories((prev) => [
+          ...prev,
+          { id: categoryId, name: finalCategory, active: true },
+        ]);
+      }
+
+      await addInventoryItem({
+        name,
+        quantity,
+        category: finalCategory,
+        ...(finalCategoryId ? { categoryId: finalCategoryId } : {}),
+        unit: "pcs",
+        lowThreshold: 2,
+      });
+
+      setName("");
+      setQuantity(0);
+      setSelectedCategoryId("");
+      setNewCategory("");
+      setAddingNewCategory(false);
+      onComplete();
+    } catch {
+      setError("The item could not be saved. Please try again.");
+    } finally {
+      setSaving(false);
     }
-
-    await addDoc(collection(db, "inventory"), {
-      name,
-      quantity,
-      category: finalCategory,
-      unit: "pcs",
-      lowThreshold: 2,
-      lastUpdated: Date.now(),
-    });
-
-    setName("");
-    setQuantity(0);
-    setSelectedCategory("");
-    setNewCategory("");
-    setAddingNewCategory(false);
   };
 
   return (
-    <div className="w-full flex justify-center">
-      <div className="flex flex-col sm:flex-row gap-2 w-full max-w-2xl">
-
-        {/* Item Name */}
-        <input
-          className="border p-2 rounded w-full sm:w-[40%]"
-          placeholder="Item name"
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <label className="block space-y-2 text-sm font-medium text-slate-700">
+        Item name
+        <TextInput
+          autoFocus
+          placeholder="e.g. Whole milk"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(event) => setName(event.target.value)}
+          required
         />
+      </label>
 
-        {/* Quantity */}
-        <input
-          type="number"
-          className="border p-2 rounded w-full sm:w-[15%]"
-          value={quantity}
-          onChange={(e) => setQuantity(Number(e.target.value))}
-        />
-
-        {/* Category */}
-        {!addingNewCategory ? (
-          <select
-            className="border p-2 rounded w-full sm:w-[30%]"
-            value={selectedCategory}
-            onChange={(e) => handleCategoryChange(e.target.value)}
-          >
-            <option value="">Select category</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>{cat}</option>
-            ))}
-            <option value="__new__">➕ Add new</option>
-          </select>
-        ) : (
-          <div className="flex gap-2 items-center w-full sm:w-[30%]">
-            <input
-              className="border p-2 rounded flex-1 min-w-0"
-              placeholder="New category"
-              value={newCategory}
-              onChange={(e) => setNewCategory(e.target.value)}
-            />
-            <button
-              className="text-gray-500 font-bold px-2 shrink-0"
-              onClick={() => {
-                setAddingNewCategory(false);
-                setNewCategory("");
-                setSelectedCategory("");
-              }}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block space-y-2 text-sm font-medium text-slate-700">
+          Starting quantity
+          <TextInput
+            type="number"
+            min="0"
+            step="1"
+            value={quantity}
+            onChange={(event) => setQuantity(Number(event.target.value))}
+          />
+        </label>
+        <label className="block space-y-2 text-sm font-medium text-slate-700">
+          Category
+          {!addingNewCategory ? (
+            <SelectInput
+              value={selectedCategoryId}
+              onChange={(event) => handleCategoryChange(event.target.value)}
             >
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* Add Button */}
-        <button
-          className="bg-blue-500 hover:bg-blue-700 text-white font-bold rounded p-2 w-full sm:w-[15%]"
-          onClick={handleSubmit}
-        >
-          Add
-        </button>
+              <option value="">Miscellaneous</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+              <option value="__new__">Add a new category</option>
+            </SelectInput>
+          ) : (
+            <div className="flex gap-2">
+              <TextInput
+                placeholder="Category name"
+                value={newCategory}
+                onChange={(event) => setNewCategory(event.target.value)}
+                required
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setAddingNewCategory(false);
+                  setNewCategory("");
+                  setSelectedCategoryId("");
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          )}
+        </label>
       </div>
-    </div>
+
+      {error && (
+        <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end border-t border-slate-100 pt-4">
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving…" : "Add inventory item"}
+        </Button>
+      </div>
+    </form>
   );
 }
