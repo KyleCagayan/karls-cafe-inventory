@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test": "tsc --noEmit -p tsconfig.test.json && vitest run",
+    "test:emulators": "npx --yes firebase-tools@15.1.0 emulators:exec --project demo-kcim-qa --only auth,firestore \"npm test\"",
     "preview": "vite preview"
   },
   "dependencies": {
