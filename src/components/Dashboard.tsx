@@ -8,6 +8,7 @@ import AppLayout from "./AppLayout";
 import InventoryList from "./InventoryList";
 import InventoryReadOnly from "./InventoryReadOnly";
 import AddItem from "./AddItem";
+import StockManagement from "./StockManagement";
 import {
   Badge,
   Button,
@@ -34,14 +35,34 @@ export default function Dashboard({ user }: Props) {
   const [viewMode, setViewMode] = useState<"edit" | "readonly">("edit");
   const [showAddItem, setShowAddItem] = useState(false);
   const [inventoryKey, setInventoryKey] = useState(0);
+  const [logoutError, setLogoutError] = useState("");
+
+  const handleLogout = async () => {
+    setLogoutError("");
+    try {
+      await signOut(auth);
+    } catch (error: unknown) {
+      setLogoutError(
+        error instanceof Error ? error.message : "Unable to sign out.",
+      );
+    }
+  };
 
   return (
     <AppLayout
       user={user}
       activePage={activePage}
       onNavigate={setActivePage}
-      onLogout={() => void signOut(auth)}
+      onLogout={() => void handleLogout()}
     >
+      {logoutError && (
+        <p
+          className="mb-5 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          role="alert"
+        >
+          {logoutError}
+        </p>
+      )}
       {activePage === "Dashboard" ? (
         <DashboardHome
           items={items}
@@ -107,15 +128,10 @@ export default function Dashboard({ user }: Props) {
           </Modal>
         </>
       ) : activePage === "Stock Management" ? (
-        <PageHeader
-          eyebrow="Coming soon"
-          title="Stock management"
-          description="Stock quantity adjustments are available in Inventory. Dedicated stock workflows will be added here later."
-          actions={
-            <Button type="button" onClick={() => setActivePage("Inventory")}>
-              Open inventory
-            </Button>
-          }
+        <StockManagement
+          items={items}
+          inventoryLoading={inventoryLoading}
+          onStockUpdated={refresh}
         />
       ) : (
         <EmptyState
@@ -155,6 +171,14 @@ function DashboardHome({
   ).length;
   const outOfStock = items.filter((item) => item.quantity <= 0).length;
   const categories = new Set(items.map((item) => item.category)).size;
+  const prioritizedItems = [...items].sort((left, right) => {
+    const priority = (item: (typeof items)[number]) =>
+      item.quantity <= 0 ? 0 : item.quantity <= item.lowThreshold ? 1 : 2;
+    return priority(left) - priority(right);
+  });
+  const attentionItems = prioritizedItems.filter(
+    (item) => item.quantity <= 0 || item.quantity <= item.lowThreshold,
+  );
 
   return (
     <>
@@ -192,7 +216,7 @@ function DashboardHome({
           <div>
             <h2 className="font-semibold text-slate-900">Stock at a glance</h2>
             <p className="mt-1 text-sm text-slate-500">
-              A quick preview of your inventory.
+              Items that need restocking.
             </p>
           </div>
           <Button type="button" variant="secondary" onClick={onOpenInventory}>
@@ -215,9 +239,14 @@ function DashboardHome({
               </Button>
             }
           />
+        ) : attentionItems.length === 0 ? (
+          <EmptyState
+            title="No stock alerts"
+            description="There are no out-of-stock or low-stock items right now."
+          />
         ) : (
           <div className="divide-y divide-slate-100 border-t border-slate-100">
-            {items.slice(0, 5).map((item) => {
+            {attentionItems.map((item) => {
               const isOut = item.quantity <= 0;
               const isLow =
                 !isOut && item.quantity <= item.lowThreshold;

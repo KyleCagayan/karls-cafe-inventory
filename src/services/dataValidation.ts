@@ -5,11 +5,8 @@ import type {
   NewPurchaseOrderItem,
   NewSupplier,
   StockChangeInput,
-  UserProfileInput,
-  UserRole,
 } from "../types/dataModels";
 
-const userRoles: readonly UserRole[] = ["owner", "manager", "staff"];
 const stockKinds = ["addition", "removal", "adjustment"] as const;
 
 export function requireText(value: unknown, field: string): string {
@@ -27,22 +24,6 @@ export function requireNonNegativeNumber(
     throw new Error(`${field} must be a non-negative number.`);
   }
   return value;
-}
-
-export function validateUserProfileInput(input: UserProfileInput): void {
-  if (input.email !== undefined) requireText(input.email, "Email");
-  if (input.displayName !== undefined) {
-    requireText(input.displayName, "Display name");
-  }
-}
-
-export function validateUserRole(role: unknown): asserts role is UserRole {
-  if (
-    typeof role !== "string" ||
-    !userRoles.some((supportedRole) => supportedRole === role)
-  ) {
-    throw new Error("User role is not supported.");
-  }
 }
 
 export function validateInventoryItem(input: NewInventoryItem): void {
@@ -120,9 +101,8 @@ export function validateSupplier(input: NewSupplier): void {
 
 export function validateStockChange(input: StockChangeInput): void {
   requireText(input.inventoryItemId, "Inventory item ID");
-  const reason = requireText(input.reason, "Transaction reason");
-  if (reason.length > 500) {
-    throw new Error("Transaction reason must be 500 characters or fewer.");
+  if (input.note !== undefined && input.note.trim().length > 500) {
+    throw new Error("Stock note must be 500 characters or fewer.");
   }
   if (!stockKinds.includes(input.kind)) {
     throw new Error("Stock transaction type is not supported.");

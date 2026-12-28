@@ -8,7 +8,6 @@ import {
   query,
   runTransaction,
   serverTimestamp,
-  where,
 } from "firebase/firestore";
 import { db } from "../firestore";
 import type {
@@ -24,17 +23,13 @@ import {
 } from "./dataValidation";
 
 export async function fetchPurchaseOrders(): Promise<PurchaseOrder[]> {
-  const userId = requireCurrentUserId();
-  const purchaseOrdersQuery = query(
-    collection(db, "purchaseOrders"),
-    where("uid", "==", userId),
-  );
-  const snapshot = await getDocs(purchaseOrdersQuery);
+  requireCurrentUserId();
+  const snapshot = await getDocs(collection(db, "purchaseOrders"));
 
   return snapshot.docs.map((orderDoc) => {
     const data = orderDoc.data();
     if (
-      data.uid !== userId ||
+      typeof data.uid !== "string" ||
       typeof data.supplierId !== "string" ||
       typeof data.supplierNameSnapshot !== "string" ||
       typeof data.createdByUserId !== "string" ||
@@ -49,7 +44,7 @@ export async function fetchPurchaseOrders(): Promise<PurchaseOrder[]> {
 
     return {
       id: orderDoc.id,
-      uid: userId,
+      uid: data.uid,
       supplierId: data.supplierId,
       supplierNameSnapshot: data.supplierNameSnapshot,
       status: data.status,
@@ -83,9 +78,6 @@ export async function addPurchaseOrder(
     if (!supplierSnapshot.exists()) {
       throw new Error(`Supplier ${input.supplierId} does not exist.`);
     }
-    if (supplierSnapshot.data().uid !== userId) {
-      throw new Error("Supplier does not belong to the signed-in user.");
-    }
     const supplierName = supplierSnapshot.data().name;
     if (typeof supplierName !== "string" || !supplierName.trim()) {
       throw new Error(`Supplier ${input.supplierId} has no valid name.`);
@@ -117,11 +109,11 @@ export async function fetchPurchaseOrderItems(
   if (!purchaseOrderId.trim()) {
     throw new Error("Purchase order ID is required.");
   }
-  const userId = requireCurrentUserId();
+  requireCurrentUserId();
   const orderRef = doc(db, "purchaseOrders", purchaseOrderId);
   const orderSnapshot = await getDoc(orderRef);
-  if (!orderSnapshot.exists() || orderSnapshot.data().uid !== userId) {
-    throw new Error("Purchase order was not found for the signed-in user.");
+  if (!orderSnapshot.exists()) {
+    throw new Error(`Purchase order ${purchaseOrderId} does not exist.`);
   }
   const itemsQuery = query(
     collection(orderRef, "items"),
@@ -190,9 +182,6 @@ export async function addPurchaseOrderItem(
     if (!orderSnapshot.exists()) {
       throw new Error(`Purchase order ${purchaseOrderId} does not exist.`);
     }
-    if (orderSnapshot.data().uid !== createdByUserId) {
-      throw new Error("Purchase order does not belong to the signed-in user.");
-    }
     if (orderSnapshot.data().status !== "draft") {
       throw new Error("Purchase order items can only be added to draft orders.");
     }
@@ -200,9 +189,6 @@ export async function addPurchaseOrderItem(
       throw new Error(`Inventory item ${input.inventoryItemId} does not exist.`);
     }
     const inventoryData = inventorySnapshot.data();
-    if (inventoryData.uid !== createdByUserId) {
-      throw new Error("Inventory item does not belong to the signed-in user.");
-    }
     if (
       typeof inventoryData.name !== "string" ||
       typeof inventoryData.unit !== "string"

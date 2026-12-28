@@ -6,11 +6,7 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function owns(data) {
-      return signedIn() && data.uid == request.auth.uid;
-    }
-
-    function categoryBelongsToCaller(data) {
+    function categoryExistsAndActive(data) {
       return !data.keys().hasAny(["categoryId"]) ||
         (
           data.categoryId is string &&
@@ -26,13 +22,16 @@ service cloud.firestore {
         );
     }
 
-    function supplierBelongsToCaller(data) {
+    function supplierExistsAndActive(data) {
       return !data.keys().hasAny(["supplierId"]) ||
         (
           data.supplierId is string &&
+          exists(
+            /databases/$(database)/documents/suppliers/$(data.supplierId)
+          ) &&
           get(
             /databases/$(database)/documents/suppliers/$(data.supplierId)
-          ).data.uid == request.auth.uid &&
+          ).data.name is string &&
           get(
             /databases/$(database)/documents/suppliers/$(data.supplierId)
           ).data.active != false
@@ -74,39 +73,73 @@ service cloud.firestore {
         );
     }
 
-    function inventoryExistsAfterForCaller(itemId) {
-      return signedIn() &&
+    function hasMatchingDailyStockRecord(itemId, inventoryData) {
+      let dailyRecordId =
+        inventoryData.stockAggregationDate + "__" + itemId;
+      return inventoryData.stockAggregationDate is string &&
         existsAfter(
-          /databases/$(database)/documents/inventory/$(itemId)
+          /databases/$(database)/documents/dailyStockTransactions/$(dailyRecordId)
+        ) &&
+        getAfter(
+          /databases/$(database)/documents/dailyStockTransactions/$(dailyRecordId)
+        ).data.inventoryItemId == itemId &&
+        getAfter(
+          /databases/$(database)/documents/dailyStockTransactions/$(dailyRecordId)
+        ).data.date == inventoryData.stockAggregationDate &&
+        getAfter(
+          /databases/$(database)/documents/dailyStockTransactions/$(dailyRecordId)
+        ).data.closingQuantity == inventoryData.quantity &&
+        getAfter(
+          /databases/$(database)/documents/dailyStockTransactions/$(dailyRecordId)
+        ).data.updatedAt == request.time;
+    }
+
+    function validDailyStockTotals(data) {
+      let net =
+        data.totalAdded -
+        data.totalRemoved +
+        data.adjustmentIncrease -
+        data.adjustmentDecrease;
+      return data.openingQuantity is number &&
+        data.openingQuantity >= 0 &&
+        data.totalAdded is number &&
+        data.totalAdded >= 0 &&
+        data.totalRemoved is number &&
+        data.totalRemoved >= 0 &&
+        data.adjustmentIncrease is number &&
+        data.adjustmentIncrease >= 0 &&
+        data.adjustmentDecrease is number &&
+        data.adjustmentDecrease >= 0 &&
+        data.netQuantityChange is number &&
+        data.netQuantityChange >= net - 0.0000001 &&
+        data.netQuantityChange <= net + 0.0000001 &&
+        data.closingQuantity is number &&
+        data.closingQuantity >= 0 &&
+        data.closingQuantity >=
+          data.openingQuantity + data.netQuantityChange - 0.0000001 &&
+        data.closingQuantity <=
+          data.openingQuantity + data.netQuantityChange + 0.0000001;
+    }
+
+    function supplierExistsForCaller(supplierId) {
+      return signedIn() &&
+        exists(
+          /databases/$(database)/documents/suppliers/$(supplierId)
         );
     }
 
-    function inventoryOwnedByCaller(itemId) {
+    function purchaseOrderExistsForCaller(orderId) {
       return signedIn() &&
-        get(
-          /databases/$(database)/documents/inventory/$(itemId)
-        ).data.uid == request.auth.uid;
-    }
-
-    function supplierOwner(supplierId) {
-      return signedIn() &&
-        get(
-          /databases/$(database)/documents/suppliers/$(supplierId)
-        ).data.uid == request.auth.uid;
-    }
-
-    function purchaseOrderOwner(orderId) {
-      return signedIn() &&
-        get(
+        exists(
           /databases/$(database)/documents/purchaseOrders/$(orderId)
-        ).data.uid == request.auth.uid;
+        );
     }
 
-    function purchaseOrderOwnerAfter(orderId) {
+    function purchaseOrderExistsAfterForCaller(orderId) {
       return signedIn() &&
-        getAfter(
+        existsAfter(
           /databases/$(database)/documents/purchaseOrders/$(orderId)
-        ).data.uid == request.auth.uid;
+        );
     }
 
     match /users/{userId} {
@@ -115,18 +148,43 @@ service cloud.firestore {
 
       allow create: if signedIn() &&
         request.auth.uid == userId &&
-        request.resource.data.role == "staff" &&
-        request.resource.data.active == true &&
+        request.resource.data.keys().hasOnly([
+          "email",
+          "displayName",
+          "createdAt",
+          "updatedAt"
+        ]) &&
+        (
+          !request.resource.data.keys().hasAny(["email"]) ||
+          request.resource.data.email is string
+        ) &&
+        (
+          !request.resource.data.keys().hasAny(["displayName"]) ||
+          request.resource.data.displayName is string
+        ) &&
         request.resource.data.createdAt is timestamp &&
         request.resource.data.updatedAt is timestamp;
 
       allow update: if signedIn() &&
         request.auth.uid == userId &&
-        request.resource.data.role == resource.data.role &&
-        request.resource.data.active == resource.data.active &&
-        request.resource.data.createdAt == resource.data.createdAt &&
+        (
+          request.resource.data.createdAt == resource.data.createdAt ||
+          (
+            !resource.data.keys().hasAny(["createdAt"]) &&
+            request.resource.data.createdAt is timestamp
+          )
+        ) &&
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["email", "displayName", "updatedAt"]);
+          .hasOnly(["email", "displayName", "createdAt", "updatedAt"]) &&
+        request.resource.data.updatedAt is timestamp &&
+        (
+          !request.resource.data.keys().hasAny(["email"]) ||
+          request.resource.data.email is string
+        ) &&
+        (
+          !request.resource.data.keys().hasAny(["displayName"]) ||
+          request.resource.data.displayName is string
+        );
 
       allow delete: if false;
     }
@@ -165,7 +223,8 @@ service cloud.firestore {
           "active",
           "createdAt",
           "updatedAt",
-          "lastUpdated"
+          "lastUpdated",
+          "stockAggregationDate"
         ]) &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.createdByUserId == request.auth.uid &&
@@ -173,8 +232,18 @@ service cloud.firestore {
         request.resource.data.updatedAt is timestamp &&
         request.resource.data.lastUpdated is timestamp &&
         validInventory(request.resource.data) &&
-        categoryBelongsToCaller(request.resource.data) &&
-        supplierBelongsToCaller(request.resource.data);
+        categoryExistsAndActive(request.resource.data) &&
+        supplierExistsAndActive(request.resource.data) &&
+        (
+          (
+            request.resource.data.quantity == 0 &&
+            !request.resource.data.keys().hasAny(["stockAggregationDate"])
+          ) ||
+          (
+            request.resource.data.quantity > 0 &&
+            hasMatchingDailyStockRecord(itemId, request.resource.data)
+          )
+        );
 
       allow update: if signedIn() &&
         (
@@ -205,72 +274,140 @@ service cloud.firestore {
           "supplierId",
           "active",
           "updatedAt",
-          "lastUpdated"
+          "lastUpdated",
+          "stockAggregationDate"
         ]) &&
         validInventory(request.resource.data) &&
-        categoryBelongsToCaller(request.resource.data) &&
+        categoryExistsAndActive(request.resource.data) &&
+        (
+          request.resource.data.quantity == resource.data.quantity ||
+          hasMatchingDailyStockRecord(itemId, request.resource.data)
+        ) &&
         (
           !request.resource.data.keys().hasAny(["supplierId"]) ||
           (
             resource.data.keys().hasAny(["supplierId"]) &&
             request.resource.data.supplierId == resource.data.supplierId
           ) ||
-          supplierBelongsToCaller(request.resource.data)
+          supplierExistsAndActive(request.resource.data)
         );
 
       allow delete: if false;
 
       match /stockTransactions/{transactionId} {
         allow read: if inventoryExistsForCaller(itemId);
-
-        allow create: if inventoryExistsAfterForCaller(itemId) &&
-          request.resource.data.keys().hasAll([
-            "kind",
-            "reason",
-            "quantityChange",
-            "previousQuantity",
-            "resultingQuantity",
-            "userId",
-            "createdAt",
-            "updatedAt"
-          ]) &&
-          request.resource.data.keys().hasOnly([
-            "kind",
-            "reason",
-            "quantityChange",
-            "previousQuantity",
-            "resultingQuantity",
-            "userId",
-            "createdAt",
-            "updatedAt"
-          ]) &&
-          request.resource.data.kind in [
-            "addition",
-            "removal",
-            "adjustment"
-          ] &&
-          request.resource.data.reason is string &&
-          request.resource.data.reason.size() > 0 &&
-          request.resource.data.quantityChange is number &&
-          request.resource.data.quantityChange != 0 &&
-          request.resource.data.previousQuantity is number &&
-          request.resource.data.previousQuantity >= 0 &&
-          request.resource.data.resultingQuantity is number &&
-          request.resource.data.resultingQuantity >= 0 &&
-          request.resource.data.userId == request.auth.uid &&
-          request.resource.data.createdAt is timestamp &&
-          request.resource.data.updatedAt is timestamp &&
-          (
-            request.resource.data.kind != "addition" ||
-            request.resource.data.quantityChange > 0
-          ) &&
-          (
-            request.resource.data.kind != "removal" ||
-            request.resource.data.quantityChange < 0
-          );
-
-        allow update, delete: if false;
+        allow create, update, delete: if false;
       }
+    }
+
+    match /dailyStockTransactions/{dailyRecordId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasAll([
+          "inventoryItemId",
+          "inventoryItemName",
+          "date",
+          "openingQuantity",
+          "totalAdded",
+          "totalRemoved",
+          "netQuantityChange",
+          "closingQuantity",
+          "adjustmentIncrease",
+          "adjustmentDecrease",
+          "businessDayStart",
+          "businessDayEnd",
+          "notes",
+          "createdAt",
+          "updatedAt"
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          "inventoryItemId",
+          "inventoryItemName",
+          "date",
+          "openingQuantity",
+          "totalAdded",
+          "totalRemoved",
+          "netQuantityChange",
+          "closingQuantity",
+          "adjustmentIncrease",
+          "adjustmentDecrease",
+          "businessDayStart",
+          "businessDayEnd",
+          "notes",
+          "createdAt",
+          "updatedAt"
+        ]) &&
+        request.resource.data.inventoryItemId is string &&
+        request.resource.data.inventoryItemName is string &&
+        request.resource.data.inventoryItemName.size() > 0 &&
+        request.resource.data.date is string &&
+        dailyRecordId ==
+          request.resource.data.date + "__" +
+          request.resource.data.inventoryItemId &&
+        validDailyStockTotals(request.resource.data) &&
+        request.resource.data.businessDayStart is timestamp &&
+        request.resource.data.businessDayEnd is timestamp &&
+        request.resource.data.businessDayStart <= request.time &&
+        request.time < request.resource.data.businessDayEnd &&
+        request.resource.data.notes is list &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        existsAfter(
+          /databases/$(database)/documents/inventory/$(request.resource.data.inventoryItemId)
+        ) &&
+        getAfter(
+          /databases/$(database)/documents/inventory/$(request.resource.data.inventoryItemId)
+        ).data.stockAggregationDate == request.resource.data.date &&
+        getAfter(
+          /databases/$(database)/documents/inventory/$(request.resource.data.inventoryItemId)
+        ).data.quantity == request.resource.data.closingQuantity;
+
+      allow update: if signedIn() &&
+        resource.data.date is string &&
+        request.resource.data.date == resource.data.date &&
+        request.time >= resource.data.businessDayStart &&
+        request.time < resource.data.businessDayEnd &&
+        request.resource.data.inventoryItemId ==
+          resource.data.inventoryItemId &&
+        request.resource.data.openingQuantity ==
+          resource.data.openingQuantity &&
+        request.resource.data.businessDayStart ==
+          resource.data.businessDayStart &&
+        request.resource.data.businessDayEnd ==
+          resource.data.businessDayEnd &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "inventoryItemName",
+          "totalAdded",
+          "totalRemoved",
+          "netQuantityChange",
+          "closingQuantity",
+          "adjustmentIncrease",
+          "adjustmentDecrease",
+          "notes",
+          "updatedAt"
+        ]) &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.totalAdded >= resource.data.totalAdded &&
+        request.resource.data.totalRemoved >= resource.data.totalRemoved &&
+        request.resource.data.adjustmentIncrease >=
+          resource.data.adjustmentIncrease &&
+        request.resource.data.adjustmentDecrease >=
+          resource.data.adjustmentDecrease &&
+        validDailyStockTotals(request.resource.data) &&
+        request.resource.data.notes is list &&
+        existsAfter(
+          /databases/$(database)/documents/inventory/$(request.resource.data.inventoryItemId)
+        ) &&
+        getAfter(
+          /databases/$(database)/documents/inventory/$(request.resource.data.inventoryItemId)
+        ).data.stockAggregationDate == request.resource.data.date &&
+        getAfter(
+          /databases/$(database)/documents/inventory/$(request.resource.data.inventoryItemId)
+        ).data.quantity == request.resource.data.closingQuantity;
+
+      allow delete: if false;
     }
 
     match /categories/{categoryId} {
@@ -308,7 +445,7 @@ service cloud.firestore {
     }
 
     match /suppliers/{supplierId} {
-      allow read: if owns(resource.data);
+      allow read: if signedIn();
 
       allow create: if signedIn() &&
         request.resource.data.uid == request.auth.uid &&
@@ -319,7 +456,7 @@ service cloud.firestore {
         request.resource.data.createdAt is timestamp &&
         request.resource.data.updatedAt is timestamp;
 
-      allow update: if owns(resource.data) &&
+      allow update: if signedIn() &&
         request.resource.data.uid == resource.data.uid &&
         request.resource.data.createdByUserId ==
           resource.data.createdByUserId &&
@@ -342,20 +479,20 @@ service cloud.firestore {
     }
 
     match /purchaseOrders/{orderId} {
-      allow read: if owns(resource.data);
+      allow read: if signedIn();
 
       allow create: if signedIn() &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.createdByUserId == request.auth.uid &&
         request.resource.data.status == "draft" &&
         request.resource.data.supplierId is string &&
-        supplierOwner(request.resource.data.supplierId) &&
+        supplierExistsForCaller(request.resource.data.supplierId) &&
         request.resource.data.supplierNameSnapshot is string &&
         request.resource.data.supplierNameSnapshot.size() > 0 &&
         request.resource.data.createdAt is timestamp &&
         request.resource.data.updatedAt is timestamp;
 
-      allow update: if owns(resource.data) &&
+      allow update: if signedIn() &&
         request.resource.data.uid == resource.data.uid &&
         request.resource.data.createdByUserId ==
           resource.data.createdByUserId &&
@@ -377,20 +514,20 @@ service cloud.firestore {
           "received",
           "cancelled"
         ] &&
-        supplierOwner(request.resource.data.supplierId);
+        supplierExistsForCaller(request.resource.data.supplierId);
 
       allow delete: if false;
 
       match /items/{itemId} {
-        allow read: if purchaseOrderOwner(orderId);
+        allow read: if purchaseOrderExistsForCaller(orderId);
 
-        allow create: if purchaseOrderOwnerAfter(orderId) &&
+        allow create: if purchaseOrderExistsAfterForCaller(orderId) &&
           getAfter(
             /databases/$(database)/documents/purchaseOrders/$(orderId)
           ).data.status == "draft" &&
           request.resource.data.createdByUserId == request.auth.uid &&
           request.resource.data.inventoryItemId is string &&
-          inventoryOwnedByCaller(request.resource.data.inventoryItemId) &&
+          inventoryExistsForCaller(request.resource.data.inventoryItemId) &&
           request.resource.data.itemNameSnapshot is string &&
           request.resource.data.itemNameSnapshot.size() > 0 &&
           request.resource.data.unit is string &&
@@ -402,7 +539,7 @@ service cloud.firestore {
           request.resource.data.createdAt is timestamp &&
           request.resource.data.updatedAt is timestamp;
 
-        allow update: if purchaseOrderOwner(orderId) &&
+        allow update: if purchaseOrderExistsForCaller(orderId) &&
           request.resource.data.createdByUserId ==
             resource.data.createdByUserId &&
           request.resource.data.inventoryItemId ==

@@ -3,9 +3,7 @@ import {
   addDoc,
   collection,
   getDocs,
-  query,
   serverTimestamp,
-  where,
 } from "firebase/firestore";
 import { db } from "../firestore";
 import type { NewSupplier, Supplier } from "../types/dataModels";
@@ -13,18 +11,14 @@ import { requireCurrentUserId } from "./currentUser";
 import { validateSupplier } from "./dataValidation";
 
 export async function fetchSuppliers(): Promise<Supplier[]> {
-  const userId = requireCurrentUserId();
-  const suppliersQuery = query(
-    collection(db, "suppliers"),
-    where("uid", "==", userId),
-  );
-  const snapshot = await getDocs(suppliersQuery);
+  requireCurrentUserId();
+  const snapshot = await getDocs(collection(db, "suppliers"));
 
   return snapshot.docs.map((supplierDoc) => {
     const data = supplierDoc.data();
     if (
       typeof data.name !== "string" ||
-      data.uid !== userId ||
+      typeof data.uid !== "string" ||
       typeof data.active !== "boolean" ||
       typeof data.createdByUserId !== "string" ||
       !(data.createdAt instanceof Timestamp) ||
@@ -35,7 +29,7 @@ export async function fetchSuppliers(): Promise<Supplier[]> {
 
     return {
       id: supplierDoc.id,
-      uid: userId,
+      uid: data.uid,
       name: data.name,
       ...(typeof data.email === "string" ? { email: data.email } : {}),
       ...(typeof data.phone === "string" ? { phone: data.phone } : {}),

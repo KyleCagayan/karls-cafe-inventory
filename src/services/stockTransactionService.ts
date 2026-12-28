@@ -9,9 +9,17 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  where,
 } from "firebase/firestore";
 import { db } from "../firestore";
+import {
+  assertBusinessDate,
+  dailyStockDocumentId,
+  getBusinessDate,
+  getBusinessDayBounds,
+} from "./businessCalendar";
 import type {
+  DailyStockTransaction,
   StockChangeInput,
   StockTransaction,
   StockTransactionKind,
@@ -20,18 +28,101 @@ import { requireCurrentUserId } from "./currentUser";
 import { validateStockChange } from "./dataValidation";
 import { readInventoryQuantity } from "./inventoryService";
 
+function mapDailyStockRecord(
+  id: string,
+  data: Record<string, unknown>,
+): DailyStockTransaction {
+  if (
+    typeof data.inventoryItemId !== "string" ||
+    typeof data.inventoryItemName !== "string" ||
+    !data.inventoryItemName.trim() ||
+    typeof data.date !== "string" ||
+    ![
+      data.openingQuantity,
+      data.totalAdded,
+      data.totalRemoved,
+      data.netQuantityChange,
+      data.closingQuantity,
+      data.adjustmentIncrease,
+      data.adjustmentDecrease,
+    ].every(
+      (value) => typeof value === "number" && Number.isFinite(value),
+    ) ||
+    !(data.businessDayStart instanceof Timestamp) ||
+    !(data.businessDayEnd instanceof Timestamp) ||
+    !(data.createdAt instanceof Timestamp) ||
+    !(data.updatedAt instanceof Timestamp) ||
+    !Array.isArray(data.notes) ||
+    !data.notes.every((note) => typeof note === "string")
+  ) {
+    throw new Error(`Daily stock record ${id} has invalid data.`);
+  }
+
+  assertBusinessDate(data.date);
+  if (dailyStockDocumentId(data.date, data.inventoryItemId) !== id) {
+    throw new Error(`Daily stock record ${id} has an invalid document ID.`);
+  }
+  const bounds = getBusinessDayBounds(data.date);
+  if (
+    data.businessDayStart.toMillis() !== bounds.start.getTime() ||
+    data.businessDayEnd.toMillis() !== bounds.end.getTime()
+  ) {
+    throw new Error(`Daily stock record ${id} has invalid business-day bounds.`);
+  }
+
+  const totalAdded = data.totalAdded as number;
+  const totalRemoved = data.totalRemoved as number;
+  const openingQuantity = data.openingQuantity as number;
+  const netQuantityChange = data.netQuantityChange as number;
+  const closingQuantity = data.closingQuantity as number;
+  const adjustmentIncrease = data.adjustmentIncrease as number;
+  const adjustmentDecrease = data.adjustmentDecrease as number;
+  const expectedNet =
+    totalAdded - totalRemoved + adjustmentIncrease - adjustmentDecrease;
+
+  if (
+    openingQuantity < 0 ||
+    totalAdded < 0 ||
+    totalRemoved < 0 ||
+    closingQuantity < 0 ||
+    adjustmentIncrease < 0 ||
+    adjustmentDecrease < 0 ||
+    Math.abs(netQuantityChange - expectedNet) > 1e-9 ||
+    Math.abs(closingQuantity - openingQuantity - netQuantityChange) > 1e-9
+  ) {
+    throw new Error(`Daily stock record ${id} has inconsistent totals.`);
+  }
+
+  return {
+    id,
+    inventoryItemId: data.inventoryItemId,
+    inventoryItemName: data.inventoryItemName,
+    date: data.date,
+    openingQuantity,
+    totalAdded,
+    totalRemoved,
+    netQuantityChange,
+    closingQuantity,
+    adjustmentIncrease,
+    adjustmentDecrease,
+    businessDayStart: data.businessDayStart,
+    businessDayEnd: data.businessDayEnd,
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+    notes: data.notes,
+  };
+}
+
 async function commitStockChange(
   inventoryItemId: string,
   kind: StockTransactionKind,
-  reason: string,
   quantityChange: number | undefined,
+  note?: string,
   targetQuantity?: number,
 ): Promise<string | null> {
-  const userId = requireCurrentUserId();
+  requireCurrentUserId();
   const inventoryRef = doc(db, "inventory", inventoryItemId);
-  const transactionRef = doc(
-    collection(inventoryRef, "stockTransactions"),
-  );
+  let committedRecordId: string | null = null;
 
   await runTransaction(db, async (firestoreTransaction) => {
     const inventorySnapshot = await firestoreTransaction.get(inventoryRef);
@@ -39,9 +130,13 @@ async function commitStockChange(
       throw new Error(`Inventory item ${inventoryItemId} does not exist.`);
     }
 
+    const inventoryData = inventorySnapshot.data();
+    if (typeof inventoryData.name !== "string" || !inventoryData.name.trim()) {
+      throw new Error(`Inventory item ${inventoryItemId} has no valid name.`);
+    }
     const previousQuantity = readInventoryQuantity(
       inventoryItemId,
-      inventorySnapshot.data() as Record<string, unknown>,
+      inventoryData as Record<string, unknown>,
     );
     const change =
       targetQuantity === undefined
@@ -57,24 +152,81 @@ async function commitStockChange(
       throw new Error("Stock removal cannot make inventory negative.");
     }
 
+    const businessDate = getBusinessDate();
+    const dailyRecordId = dailyStockDocumentId(
+      businessDate,
+      inventoryItemId,
+    );
+    committedRecordId = dailyRecordId;
+    const dailyRecordRef = doc(db, "dailyStockTransactions", dailyRecordId);
+    const dailySnapshot = await firestoreTransaction.get(dailyRecordRef);
+    const existing = dailySnapshot.exists()
+      ? mapDailyStockRecord(
+          dailySnapshot.id,
+          dailySnapshot.data() as Record<string, unknown>,
+        )
+      : undefined;
+
+    if (
+      existing &&
+      Math.abs(existing.closingQuantity - previousQuantity) > 1e-9
+    ) {
+      throw new Error(
+        `Daily stock record for ${inventoryItemId} does not match current inventory.`,
+      );
+    }
+
+    const totalAdded =
+      (existing?.totalAdded ?? 0) + (kind === "addition" ? change : 0);
+    const totalRemoved =
+      (existing?.totalRemoved ?? 0) + (kind === "removal" ? -change : 0);
+    const adjustmentIncrease =
+      (existing?.adjustmentIncrease ?? 0) +
+      (kind === "adjustment" && change > 0 ? change : 0);
+    const adjustmentDecrease =
+      (existing?.adjustmentDecrease ?? 0) +
+      (kind === "adjustment" && change < 0 ? -change : 0);
+    const openingQuantity = existing?.openingQuantity ?? previousQuantity;
+    const netQuantityChange =
+      totalAdded -
+      totalRemoved +
+      adjustmentIncrease -
+      adjustmentDecrease;
+    const notes = [...(existing?.notes ?? [])];
+    const normalizedNote = note?.trim();
+    if (normalizedNote) notes.push(normalizedNote);
+
+    if (Math.abs(openingQuantity + netQuantityChange - resultingQuantity) > 1e-9) {
+      throw new Error("Daily stock totals would not match the resulting quantity.");
+    }
+
+    const bounds = getBusinessDayBounds(businessDate);
     firestoreTransaction.update(inventoryRef, {
       quantity: resultingQuantity,
       updatedAt: serverTimestamp(),
       lastUpdated: serverTimestamp(),
+      stockAggregationDate: businessDate,
     });
-    firestoreTransaction.set(transactionRef, {
-      kind,
-      reason,
-      quantityChange: change,
-      previousQuantity,
-      resultingQuantity,
-      userId,
-      createdAt: serverTimestamp(),
+    firestoreTransaction.set(dailyRecordRef, {
+      inventoryItemId,
+      inventoryItemName: inventoryData.name,
+      date: businessDate,
+      openingQuantity,
+      totalAdded,
+      totalRemoved,
+      netQuantityChange,
+      closingQuantity: resultingQuantity,
+      adjustmentIncrease,
+      adjustmentDecrease,
+      businessDayStart: Timestamp.fromDate(bounds.start),
+      businessDayEnd: Timestamp.fromDate(bounds.end),
+      notes,
+      createdAt: existing?.createdAt ?? serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
   });
 
-  return transactionRef.id;
+  return committedRecordId;
 }
 
 export async function applyStockChange(
@@ -84,12 +236,10 @@ export async function applyStockChange(
   const transactionId = await commitStockChange(
     input.inventoryItemId,
     input.kind,
-    input.reason.trim(),
     input.quantityChange,
+    input.note,
   );
-  if (!transactionId) {
-    throw new Error("A stock transaction was not created.");
-  }
+  if (!transactionId) throw new Error("A stock change was not recorded.");
   return transactionId;
 }
 
@@ -106,10 +256,33 @@ export async function updateInventoryQuantity(
   return commitStockChange(
     inventoryItemId,
     "adjustment",
-    "Manual quantity adjustment",
+    undefined,
     undefined,
     quantity,
   );
+}
+
+export async function fetchDailyStockTransactions(
+  date: string,
+): Promise<DailyStockTransaction[]> {
+  assertBusinessDate(date);
+  requireCurrentUserId();
+
+  const dailyQuery = query(
+    collection(db, "dailyStockTransactions"),
+    where("date", "==", date),
+  );
+  const snapshot = await getDocs(dailyQuery);
+  return snapshot.docs
+    .map((dailyRecord) =>
+      mapDailyStockRecord(
+        dailyRecord.id,
+        dailyRecord.data() as Record<string, unknown>,
+      ),
+    )
+    .sort((left, right) =>
+      left.inventoryItemName.localeCompare(right.inventoryItemName),
+    );
 }
 
 export async function fetchStockTransactions(

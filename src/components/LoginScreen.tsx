@@ -1,17 +1,35 @@
 import { useState } from "react";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import {
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+} from "firebase/auth";
 import { auth } from "../firestore";
 import { Button, TextInput } from "./ui";
+
+const passwordResetMessage =
+  "If an account exists for that email, a password reset link has been sent.";
+
+function isAuthErrorCode(error: unknown, code: string): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === code
+  );
+}
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setMessage("");
     setLoading(true);
 
     try {
@@ -20,6 +38,34 @@ export default function LoginScreen() {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    const normalizedEmail = email.trim();
+    setError("");
+    setMessage("");
+    if (!normalizedEmail) {
+      setError("Enter your email address to reset your password.");
+      return;
+    }
+
+    setResetLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, normalizedEmail);
+      setMessage(passwordResetMessage);
+    } catch (resetError: unknown) {
+      if (isAuthErrorCode(resetError, "auth/user-not-found")) {
+        setMessage(passwordResetMessage);
+      } else {
+        setError(
+          resetError instanceof Error
+            ? resetError.message
+            : "Unable to send a password reset email.",
+        );
+      }
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -63,13 +109,33 @@ export default function LoginScreen() {
               />
             </label>
 
-            <Button type="submit" disabled={loading} className="w-full">
+            <Button
+              type="submit"
+              disabled={loading || resetLoading}
+              className="w-full"
+            >
               {loading ? "Signing in…" : "Sign in"}
             </Button>
+
+            <div className="text-right">
+              <button
+                type="button"
+                disabled={loading || resetLoading}
+                onClick={() => void handlePasswordReset()}
+                className="text-sm font-medium text-emerald-800 underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {resetLoading ? "Sending reset link…" : "Forgot password?"}
+              </button>
+            </div>
 
             {error && (
               <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
                 {error}
+              </p>
+            )}
+            {message && (
+              <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+                {message}
               </p>
             )}
           </form>

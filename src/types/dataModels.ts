@@ -8,17 +8,8 @@ export interface Timestamped {
   updatedAt: Timestamp;
 }
 
-export type UserRole = "owner" | "manager" | "staff";
-
 export interface UserProfile extends Timestamped {
   id: EntityId;
-  email?: string;
-  displayName?: string;
-  role: UserRole;
-  active: boolean;
-}
-
-export interface UserProfileInput {
   email?: string;
   displayName?: string;
 }
@@ -112,11 +103,28 @@ export interface StockTransaction extends Timestamped {
   userId: EntityId;
 }
 
+export interface DailyStockTransaction extends Timestamped {
+  id: EntityId;
+  inventoryItemId: EntityId;
+  inventoryItemName: string;
+  date: string;
+  openingQuantity: number;
+  totalAdded: number;
+  totalRemoved: number;
+  netQuantityChange: number;
+  closingQuantity: number;
+  adjustmentIncrease: number;
+  adjustmentDecrease: number;
+  businessDayStart: Timestamp;
+  businessDayEnd: Timestamp;
+  notes: string[];
+}
+
 export interface StockChangeInput {
   inventoryItemId: EntityId;
   kind: StockTransactionKind;
-  reason: string;
   quantityChange: number;
+  note?: string;
 }
 
 export type PurchaseOrderStatus =

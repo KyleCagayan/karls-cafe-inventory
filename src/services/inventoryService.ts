@@ -10,10 +10,14 @@ import { db } from "../firestore";
 import type {
   InventoryItem,
   NewInventoryItem,
-  StockTransaction,
 } from "../types/dataModels";
 import { requireCurrentUserId } from "./currentUser";
 import { validateInventoryItem } from "./dataValidation";
+import {
+  dailyStockDocumentId,
+  getBusinessDate,
+  getBusinessDayBounds,
+} from "./businessCalendar";
 
 function timestampOrNumber(value: unknown): Timestamp | number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -142,10 +146,6 @@ export async function addInventoryItem(
   validateInventoryItem(data);
   const itemRef = doc(collection(db, "inventory"));
   const userId = requireCurrentUserId();
-  const transactionRef =
-    data.quantity > 0
-      ? doc(collection(itemRef, "stockTransactions"))
-      : undefined;
 
   await runTransaction(db, async (transaction) => {
     if (data.categoryId) {
@@ -167,15 +167,14 @@ export async function addInventoryItem(
       if (!supplierSnapshot.exists()) {
         throw new Error(`Supplier ${data.supplierId} does not exist.`);
       }
-      if (supplierSnapshot.data().uid !== userId) {
-        throw new Error("Supplier does not belong to the signed-in user.");
-      }
       if (supplierSnapshot.data().active === false) {
         throw new Error("Inactive suppliers cannot be assigned to inventory.");
       }
     }
 
     const timestamp = serverTimestamp();
+    const businessDate =
+      data.quantity > 0 ? getBusinessDate() : undefined;
     transaction.set(itemRef, {
       name: data.name.trim(),
       uid: userId,
@@ -199,28 +198,35 @@ export async function addInventoryItem(
       createdAt: timestamp,
       updatedAt: timestamp,
       lastUpdated: timestamp,
+      ...(businessDate ? { stockAggregationDate: businessDate } : {}),
     });
 
-    if (transactionRef) {
-      const openingTransaction: Omit<
-        StockTransaction,
-        | "id"
-        | "inventoryItemId"
-        | "createdAt"
-        | "updatedAt"
-      > = {
-        kind: "addition",
-        reason: "Opening stock",
-        quantityChange: data.quantity,
-        previousQuantity: 0,
-        resultingQuantity: data.quantity,
-        userId,
-      };
-      transaction.set(transactionRef, {
-        ...openingTransaction,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      });
+    if (businessDate) {
+      const bounds = getBusinessDayBounds(businessDate);
+      transaction.set(
+        doc(
+          db,
+          "dailyStockTransactions",
+          dailyStockDocumentId(businessDate, itemRef.id),
+        ),
+        {
+          inventoryItemId: itemRef.id,
+          inventoryItemName: data.name.trim(),
+          date: businessDate,
+          openingQuantity: 0,
+          totalAdded: data.quantity,
+          totalRemoved: 0,
+          netQuantityChange: data.quantity,
+          closingQuantity: data.quantity,
+          adjustmentIncrease: 0,
+          adjustmentDecrease: 0,
+          businessDayStart: Timestamp.fromDate(bounds.start),
+          businessDayEnd: Timestamp.fromDate(bounds.end),
+          notes: [],
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+      );
     }
   });
 

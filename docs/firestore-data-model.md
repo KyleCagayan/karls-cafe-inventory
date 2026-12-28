@@ -12,15 +12,14 @@ instead of being silently coerced.
 No bulk migration is required. New and edited inventory records receive
 `createdAt`/`updatedAt` server timestamps; `lastUpdated` is also maintained
 for compatibility. The legacy `CreatedAt` spelling and numeric timestamp
-values remain readable. A positive opening quantity creates its stock
-transaction atomically with the new inventory document.
+values remain readable. A positive opening quantity creates its daily stock
+aggregate atomically with the new inventory document.
 
 Firestore creates collections when their first document is written. New
 collections described below remain unused until their corresponding service
 is called. Signed-in users share inventory, categories, and inventory stock
-history; authentication keeps unauthenticated users out. User profiles remain
-private, while the not-yet-exposed supplier and purchase-order services retain
-their owner-scoped access. The rules are in
+history, suppliers, and purchase orders; authentication keeps unauthenticated
+users out. User profiles remain private. The rules are in
 [`firestore.rules`](../firestore.rules) and are not deployed automatically.
 
 ## Collections and relationships
@@ -35,14 +34,13 @@ The document ID is the Firebase Authentication UID.
 
 | Field | Requirement | Meaning |
 |---|---|---|
-| `role` | Required | `owner`, `manager`, or `staff`; new client-created profiles default to `staff`. |
-| `active` | Required | Whether the profile is enabled. |
-| `email`, `displayName` | Optional | Profile details. |
-| `createdAt`, `updatedAt` | Required | Firestore server timestamps. |
+| `email`, `displayName` | Optional | Profile details synchronized from Firebase Authentication when available. |
+| `createdAt` | Required | Firebase Authentication account creation date. |
+| `updatedAt` | Required | Firestore server timestamp refreshed when the profile is synchronized. |
 
-Inventory authors, supplier creators, purchase-order creators, and stock
-transaction actors refer to this UID. Roles must be protected by security
-rules or trusted administration; client validation is not authorization.
+The document ID is the profile's user ID. Each user can retrieve and update
+only their own profile. Existing legacy fields are preserved but do not grant
+or restrict application access.
 
 ### `inventory/{itemId}`
 
@@ -91,7 +89,7 @@ Existing category documents containing only `name` remain valid.
 
 | Field | Requirement | Meaning |
 |---|---|---|
-| `uid` | Required | Firebase Auth UID that owns the supplier. |
+| `uid` | Required | UID of the supplier record's creator; not an access filter. |
 | `name` | Required | Non-empty supplier name. |
 | `active` | Required | Soft-active state. |
 | `createdByUserId` | Required | Creator UID. |
@@ -102,32 +100,46 @@ Existing category documents containing only `name` remain valid.
 Inventory items optionally link to a supplier with `supplierId`. Purchase
 orders also link to a supplier by ID.
 
-### `inventory/{itemId}/stockTransactions/{transactionId}`
+### `dailyStockTransactions/{YYYY-MM-DD__itemId}`
 
-Stock history is nested under the inventory item it affects. The parent path
-provides the item relationship; `inventoryItemId` is added to the TypeScript
-model when reading and is not redundantly stored in each transaction. Access
-is inherited through the parent inventory item and is available to signed-in
-users.
+One document aggregates all stock changes for one inventory item during one
+calendar day in the cafe's `America/New_York` timezone. Its deterministic
+document ID prevents duplicate daily records for an item and date. The date
+field supports an equality query for the daily history view.
 
 | Field | Requirement | Meaning |
 |---|---|---|
-| `kind` | Required | `addition`, `removal`, or `adjustment`. |
-| `reason` | Required | Non-empty explanation (up to 500 characters). |
-| `quantityChange` | Required | Signed, finite, non-zero change: additions positive, removals negative; adjustments may be either. |
-| `previousQuantity`, `resultingQuantity` | Required | Non-negative quantities with `resultingQuantity = previousQuantity + quantityChange`. |
-| `userId` | Required | UID of the actor. |
-| `createdAt`, `updatedAt` | Required | Server timestamps. Transactions are written append-only; `updatedAt` is set at creation and not subsequently changed. |
+| `inventoryItemId`, `inventoryItemName` | Required | Item ID and display-name snapshot. |
+| `date` | Required | Cafe-local date in `YYYY-MM-DD` form. |
+| `openingQuantity`, `closingQuantity` | Required | Stock at the start of the tracked period and after the latest change. |
+| `totalAdded`, `totalRemoved` | Required | Positive magnitudes for explicit additions and removals. |
+| `adjustmentIncrease`, `adjustmentDecrease` | Required | Positive magnitudes for adjustment increases and decreases. |
+| `netQuantityChange` | Required | `totalAdded - totalRemoved + adjustmentIncrease - adjustmentDecrease`. |
+| `businessDayStart`, `businessDayEnd` | Required | Timestamp bounds for the cafe-local day, including daylight-saving transitions. |
+| `notes` | Required | Optional user notes retained for changes during the day. |
+| `createdAt`, `updatedAt` | Required | Server timestamps; `updatedAt` changes on each aggregate update. |
 
-Stock updates use a Firestore transaction to update the inventory quantity and
-append its history entry atomically, preventing concurrent adjustments from
-recording a stale previous quantity.
+Stock operations and the aggregate are written in one Firestore transaction.
+The inventory document stores `stockAggregationDate` to identify the day of its
+latest quantity change. The first stock change creates that day's record with
+the current stock as its opening quantity; a new day gets a separate record
+without changing or deleting earlier records. Positive opening stock on a
+newly created inventory item is recorded as an addition from zero. The current
+day may be updated; rules reject updates after the stored business-day end and
+keep those bounds immutable. The client calculates the bounds in the cafe
+timezone; Firestore rules do not independently verify that the stored bounds
+match the date and timezone. A trusted server endpoint would be needed if
+tamper-resistant historical immutability against direct writes from signed-in
+clients is required. Existing
+`inventory/{itemId}/stockTransactions/{transactionId}` documents are retained
+and readable for compatibility, but new stock operations do not write
+per-operation documents there.
 
 ### `purchaseOrders/{orderId}`
 
 | Field | Requirement | Meaning |
 |---|---|---|
-| `uid` | Required | Firebase Auth UID that owns the purchase order. |
+| `uid` | Required | UID of the purchase order's creator; not an access filter. |
 | `supplierId`, `supplierNameSnapshot` | Required | Supplier relationship and name snapshot at order creation. |
 | `status` | Required | `draft`, `submitted`, `partially_received`, `received`, or `cancelled`; new orders start as `draft`. |
 | `createdByUserId` | Required | Creator UID. |
@@ -159,36 +171,36 @@ The snapshots avoid requiring joins to display historical order lines.
 ## Validation and query notes
 
 Validation lives in the data/service layer and covers required names/IDs,
-finite non-negative quantities and prices, transaction sign and quantity
-conservation, supported status/role values, and basic string length/format
-limits. Firestore security rules must enforce equivalent authorization and
-integrity constraints for untrusted clients.
+finite non-negative quantities and prices, stock-operation sign and quantity
+conservation, supported purchase-order status values, and basic string
+length/format limits. Firestore security rules enforce authentication and
+data-integrity constraints for client writes.
 
-Inventory and category reads are shared across signed-in users; stock history
-is readable for every shared inventory item. Supplier and purchase-order
-queries remain scoped with `uid == currentAuthUid`. Lists are sorted
-client-side, avoiding an equality-plus-order composite index. Stock history
+Inventory, category, supplier, purchase-order, and daily stock aggregate reads
+are shared across signed-in users; UIDs are creator metadata, not query
+filters. Lists are sorted client-side, avoiding equality-plus-order composite
+indexes. Daily history uses a date equality filter, and legacy stock history
 and order-line subcollections use a single-field timestamp ordering. No new
-composite index is introduced by this model. Future collection-group reporting
-across nested stock transactions or purchase-order items may require composite
-indexes and must be added alongside the query that needs them.
+composite index is introduced by this model.
 
 ## Manual setup / migration
 
 - No existing documents are rewritten or deleted; no database migration is
   required for the code changes.
+- The `dailyStockTransactions` collection is created automatically on its
+  first stock change. Existing per-operation history is not backfilled into
+  daily aggregates; daily history begins with the first operation recorded by
+  this implementation.
 - Publish the reviewed [`firestore.rules`](../firestore.rules) in Firebase
-  Console → Firestore Database → Rules. Inventory, categories, and stock
-  history are available to any authenticated user; user profiles remain
-  private and supplier/purchase-order records remain owner-scoped.
+  Console → Firestore Database → Rules. Cafe operational data is available
+  to any authenticated user; user profiles remain private to their owner.
 - [`firebase.json`](../firebase.json) points the Firebase CLI at this rules
   file. After authenticating the CLI and selecting the correct Firebase
   project, deploy with
   `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID`. Review
   the rules and project before publishing.
-- Existing inventory/category `uid` values are preserved as metadata, but are
-  no longer used to filter reads or authorize edits. No UID values are
-  backfilled or changed by this code.
+- Existing `uid` values are preserved as creator metadata, but are not used to
+  filter reads or authorize edits. No UID values are backfilled or changed.
 - No new composite index is required for the current service queries.
 - Legacy inventory items will only gain the new timestamp/author fields when
   subsequently written through the updated services; they are not backfilled.
