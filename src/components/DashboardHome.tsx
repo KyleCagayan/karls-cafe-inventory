@@ -180,37 +180,55 @@ export default function DashboardHome({
             </p>
           )}
 
-          <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <MetricCard
-              label="Inventory items"
-              value={formatNumber(analytics.totalItems)}
-              detail="Tracked in inventory"
-            />
-            <MetricCard
-              label="Total quantity"
-              value={formatQuantity(analytics.totalQuantity)}
-              detail="Combined across all units"
-            />
-            <MetricCard
-              label="Low stock"
-              value={formatNumber(analytics.lowStockItems.length)}
-              detail="Above zero and at or below minimum"
-              tone="warning"
-            />
-            <MetricCard
-              label="Out of stock"
-              value={formatNumber(analytics.outOfStockItems)}
-              detail="Current quantity is zero"
-              tone="danger"
-            />
-            <MetricCard
-              label="Inventory valuation"
-              value={valuationMetricValue(analytics.valuationByCurrency)}
-              detail={valuationMetricDetail(
-                analytics.valuationByCurrency,
-                analytics.unpricedItems,
-              )}
-            />
+          <p className="mb-2 text-xs text-slate-500 sm:hidden">
+            Swipe to view all inventory metrics
+          </p>
+          <div
+            className="-mx-4 mb-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-5"
+            role="region"
+            aria-label="Inventory summary metrics"
+            tabIndex={0}
+          >
+            <div className="w-[82vw] max-w-[340px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+              <MetricCard
+                label="Inventory items"
+                value={formatNumber(analytics.totalItems)}
+                detail="Tracked in inventory"
+              />
+            </div>
+            <div className="w-[82vw] max-w-[340px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+              <MetricCard
+                label="Total quantity"
+                value={formatQuantity(analytics.totalQuantity)}
+                detail="Combined across all units"
+              />
+            </div>
+            <div className="w-[82vw] max-w-[340px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+              <MetricCard
+                label="Low stock"
+                value={formatNumber(analytics.lowStockItems.length)}
+                detail="Above zero and at or below minimum"
+                tone="warning"
+              />
+            </div>
+            <div className="w-[82vw] max-w-[340px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+              <MetricCard
+                label="Out of stock"
+                value={formatNumber(analytics.outOfStockItems)}
+                detail="Current quantity is zero"
+                tone="danger"
+              />
+            </div>
+            <div className="w-[82vw] max-w-[340px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+              <MetricCard
+                label="Inventory valuation"
+                value={valuationMetricValue(analytics.valuationByCurrency)}
+                detail={valuationMetricDetail(
+                  analytics.valuationByCurrency,
+                  analytics.unpricedItems,
+                )}
+              />
+            </div>
           </div>
 
           <div className="space-y-6">
