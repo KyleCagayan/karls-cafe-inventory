@@ -213,60 +213,65 @@ export default function DashboardHome({
             />
           </div>
 
-          <div className="mb-6 grid gap-6 xl:grid-cols-2">
+          <div className="space-y-6">
             <ChartCard
-              title="Inventory by category"
-              description="Item counts grouped by their current category."
+              title="Low-stock items"
+              description="Every item at or below its minimum stock threshold, with out-of-stock items first."
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={onOpenInventory}
+                >
+                  Inventory
+                </Button>
+              }
             >
-              {analytics.categoryDistribution.length === 0 ? (
+              <LowStockList items={items} />
+            </ChartCard>
+
+            <ChartCard
+              title="Recent stock movement"
+              description={`Daily quantity increases and decreases over the last ${DASHBOARD_HISTORY_DAYS} cafe business days.`}
+            >
+              {activityLoading ? (
+                <LoadingState label="Loading stock movement…" />
+              ) : activityError ? (
+                <ActivityUnavailable />
+              ) : dailyRecords.length === 0 ? (
                 <EmptyState
-                  title="No inventory to categorize"
-                  description="Category distribution will appear after items are added."
+                  title="No recent stock movement"
+                  description="Daily movement appears here after stock is changed."
                 />
               ) : (
-                <HorizontalBars
-                  rows={analytics.categoryDistribution.map((row) => ({
-                    label: row.category,
-                    value: row.count,
-                    displayValue: formatNumber(row.count),
-                    color: "bg-emerald-600",
-                  }))}
-                />
+                <StockMovementChart rows={analytics.stockMovement} />
               )}
             </ChartCard>
 
             <ChartCard
-              title="Stock status"
-              description="Current on-hand quantities compared with minimum thresholds."
+              title="Recent stock activity"
+              description={`Daily aggregates for the last ${DASHBOARD_HISTORY_DAYS} business days; one row per item per day.`}
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={onOpenStock}
+                >
+                  Stock history
+                </Button>
+              }
             >
-              {analytics.totalItems === 0 ? (
+              {activityLoading ? (
+                <LoadingState label="Loading recent stock activity…" />
+              ) : activityError ? (
+                <ActivityUnavailable />
+              ) : analytics.recentActivity.length === 0 ? (
                 <EmptyState
-                  title="No stock status yet"
-                  description="Stock status will appear after items are added."
+                  title="No recent stock activity"
+                  description="Daily stock changes will appear here after inventory is updated."
                 />
               ) : (
-                <HorizontalBars
-                  rows={[
-                    {
-                      label: "Out of stock",
-                      value: analytics.outOfStockItems,
-                      displayValue: formatNumber(analytics.outOfStockItems),
-                      color: "bg-rose-500",
-                    },
-                    {
-                      label: "Low stock",
-                      value: analytics.lowStockItems.length,
-                      displayValue: formatNumber(analytics.lowStockItems.length),
-                      color: "bg-amber-500",
-                    },
-                    {
-                      label: "In stock",
-                      value: analytics.inStockItems,
-                      displayValue: formatNumber(analytics.inStockItems),
-                      color: "bg-emerald-600",
-                    },
-                  ]}
-                />
+                <RecentActivity records={analytics.recentActivity} />
               )}
             </ChartCard>
 
@@ -313,69 +318,6 @@ export default function DashboardHome({
                   }))}
                   maxValue={maxCategoryValue}
                 />
-              )}
-            </ChartCard>
-
-            <ChartCard
-              title="Recent stock movement"
-              description={`Daily quantity increases and decreases over the last ${DASHBOARD_HISTORY_DAYS} cafe business days.`}
-            >
-              {activityLoading ? (
-                <LoadingState label="Loading stock movement…" />
-              ) : activityError ? (
-                <ActivityUnavailable />
-              ) : dailyRecords.length === 0 ? (
-                <EmptyState
-                  title="No recent stock movement"
-                  description="Daily movement appears here after stock is changed."
-                />
-              ) : (
-                <StockMovementChart rows={analytics.stockMovement} />
-              )}
-            </ChartCard>
-          </div>
-
-          <div className="mb-6 grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-            <ChartCard
-              title="Low-stock items"
-              description="Every item at or below its minimum stock threshold, with out-of-stock items first."
-              action={
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={onOpenInventory}
-                >
-                  Inventory
-                </Button>
-              }
-            >
-              <LowStockList items={items} />
-            </ChartCard>
-
-            <ChartCard
-              title="Recent stock activity"
-              description={`Daily aggregates for the last ${DASHBOARD_HISTORY_DAYS} business days; one row per item per day.`}
-              action={
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={onOpenStock}
-                >
-                  Stock history
-                </Button>
-              }
-            >
-              {activityLoading ? (
-                <LoadingState label="Loading recent stock activity…" />
-              ) : activityError ? (
-                <ActivityUnavailable />
-              ) : analytics.recentActivity.length === 0 ? (
-                <EmptyState
-                  title="No recent stock activity"
-                  description="Daily stock changes will appear here after inventory is updated."
-                />
-              ) : (
-                <RecentActivity records={analytics.recentActivity} />
               )}
             </ChartCard>
           </div>

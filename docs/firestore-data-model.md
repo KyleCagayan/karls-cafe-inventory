@@ -183,7 +183,7 @@ indexes. Daily history uses a date equality filter, and legacy stock history
 and order-line subcollections use a single-field timestamp ordering. No new
 composite index is introduced by this model.
 
-The dashboard derives counts and category breakdowns from the inventory
+The dashboard derives counts and valuation-by-category data from the inventory
 collection read it already needs. It reads daily aggregates for the most recent
 seven cafe business dates using a bounded date query. Valuation uses current
 quantity multiplied by `costPerUnit`; items without a cost are excluded, and

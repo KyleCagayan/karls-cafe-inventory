@@ -12,10 +12,8 @@ export interface DashboardAnalytics {
   totalQuantity: number;
   lowStockItems: InventoryItem[];
   outOfStockItems: number;
-  inStockItems: number;
   valuationByCurrency: { currency: string; amount: number }[];
   unpricedItems: number;
-  categoryDistribution: { category: string; count: number }[];
   valuationByCategory: {
     category: string;
     values: { currency: string; amount: number }[];
@@ -44,27 +42,22 @@ export function calculateDashboardAnalytics(
   records: readonly DailyStockTransaction[],
   today: string,
 ): DashboardAnalytics {
-  const categoryCounts = new Map<string, number>();
   const currencyTotals = new Map<string, number>();
   const categoryCurrencyTotals = new Map<string, Map<string, number>>();
   const recordsByDate = new Map<string, DailyStockTransaction[]>();
   const lowStockItems: InventoryItem[] = [];
   let totalQuantity = 0;
   let outOfStockItems = 0;
-  let inStockItems = 0;
   let unpricedItems = 0;
 
   for (const item of items) {
     const category = categoryName(item);
-    categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1);
     totalQuantity += item.quantity;
 
     if (item.quantity <= 0) {
       outOfStockItems += 1;
     } else if (item.quantity <= item.lowThreshold) {
       lowStockItems.push(item);
-    } else {
-      inStockItems += 1;
     }
 
     if (item.costPerUnit === undefined) {
@@ -132,18 +125,10 @@ export function calculateDashboardAnalytics(
     totalQuantity,
     lowStockItems,
     outOfStockItems,
-    inStockItems,
     valuationByCurrency: [...currencyTotals]
       .map(([currency, amount]) => ({ currency, amount }))
       .sort((left, right) => currencySort(left.currency, right.currency)),
     unpricedItems,
-    categoryDistribution: [...categoryCounts]
-      .map(([category, count]) => ({ category, count }))
-      .sort(
-        (left, right) =>
-          right.count - left.count ||
-          left.category.localeCompare(right.category),
-      ),
     valuationByCategory: [...categoryCurrencyTotals]
       .map(([category, totals]) => ({
         category,
