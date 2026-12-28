@@ -9,6 +9,7 @@ interface ItemProps {
   lowThreshold: number;
   category: string;
   unit: string;
+  onQuantityUpdated: (itemId: string, quantity: number) => void;
 }
 
 export default function Item({
@@ -18,6 +19,7 @@ export default function Item({
   lowThreshold,
   category,
   unit,
+  onQuantityUpdated,
 }: ItemProps) {
   const [qty, setQty] = useState(quantity);
   const [loading, setLoading] = useState(false);
@@ -28,12 +30,17 @@ export default function Item({
 
   const updateQuantity = async (newQty: number) => {
     const safeQuantity = Math.max(0, Math.floor(newQty));
-    const previousQuantity = qty;
+    if (safeQuantity === quantity) {
+      setQty(safeQuantity);
+      return;
+    }
+    const previousQuantity = quantity;
     setQty(safeQuantity);
     setLoading(true);
     setError("");
     try {
       await updateInventoryQuantity(id, safeQuantity);
+      onQuantityUpdated(id, safeQuantity);
     } catch {
       setError("Could not update quantity.");
       setQty(previousQuantity);

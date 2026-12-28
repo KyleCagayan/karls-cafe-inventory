@@ -119,10 +119,13 @@ async function commitStockChange(
   quantityChange: number | undefined,
   note?: string,
   targetQuantity?: number,
-): Promise<string | null> {
+): Promise<{ dailyRecordId: string; resultingQuantity: number } | null> {
   requireCurrentUserId();
   const inventoryRef = doc(db, "inventory", inventoryItemId);
-  let committedRecordId: string | null = null;
+  let committedResult: {
+    dailyRecordId: string;
+    resultingQuantity: number;
+  } | null = null;
 
   await runTransaction(db, async (firestoreTransaction) => {
     const inventorySnapshot = await firestoreTransaction.get(inventoryRef);
@@ -157,7 +160,6 @@ async function commitStockChange(
       businessDate,
       inventoryItemId,
     );
-    committedRecordId = dailyRecordId;
     const dailyRecordRef = doc(db, "dailyStockTransactions", dailyRecordId);
     const dailySnapshot = await firestoreTransaction.get(dailyRecordRef);
     const existing = dailySnapshot.exists()
@@ -224,23 +226,24 @@ async function commitStockChange(
       createdAt: existing?.createdAt ?? serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    committedResult = { dailyRecordId, resultingQuantity };
   });
 
-  return committedRecordId;
+  return committedResult;
 }
 
 export async function applyStockChange(
   input: StockChangeInput,
-): Promise<string> {
+): Promise<{ dailyRecordId: string; resultingQuantity: number }> {
   validateStockChange(input);
-  const transactionId = await commitStockChange(
+  const result = await commitStockChange(
     input.inventoryItemId,
     input.kind,
     input.quantityChange,
     input.note,
   );
-  if (!transactionId) throw new Error("A stock change was not recorded.");
-  return transactionId;
+  if (!result) throw new Error("A stock change was not recorded.");
+  return result;
 }
 
 export async function updateInventoryQuantity(
@@ -253,13 +256,14 @@ export async function updateInventoryQuantity(
   if (!Number.isFinite(quantity) || quantity < 0) {
     throw new Error("Quantity must be a non-negative number.");
   }
-  return commitStockChange(
+  const result = await commitStockChange(
     inventoryItemId,
     "adjustment",
     undefined,
     undefined,
     quantity,
   );
+  return result?.dailyRecordId ?? null;
 }
 
 export async function fetchDailyStockTransactions(
@@ -282,6 +286,39 @@ export async function fetchDailyStockTransactions(
     )
     .sort((left, right) =>
       left.inventoryItemName.localeCompare(right.inventoryItemName),
+    );
+}
+
+export async function fetchRecentDailyStockTransactions(
+  startDate: string,
+  endDate: string,
+): Promise<DailyStockTransaction[]> {
+  assertBusinessDate(startDate);
+  assertBusinessDate(endDate);
+  if (startDate > endDate) {
+    throw new Error("The start date must not be after the end date.");
+  }
+  requireCurrentUserId();
+
+  const recentQuery = query(
+    collection(db, "dailyStockTransactions"),
+    where("date", ">=", startDate),
+    where("date", "<=", endDate),
+    orderBy("date", "desc"),
+  );
+  const snapshot = await getDocs(recentQuery);
+  return snapshot.docs
+    .map((dailyRecord) =>
+      mapDailyStockRecord(
+        dailyRecord.id,
+        dailyRecord.data() as Record<string, unknown>,
+      ),
+    )
+    .sort(
+      (left, right) =>
+        right.date.localeCompare(left.date) ||
+        right.updatedAt.toMillis() - left.updatedAt.toMillis() ||
+        left.inventoryItemName.localeCompare(right.inventoryItemName),
     );
 }
 

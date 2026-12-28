@@ -6,8 +6,6 @@ export type AppPage =
   | "Dashboard"
   | "Inventory"
   | "Stock Management"
-  | "Suppliers"
-  | "Purchase Orders"
   | "Reports"
   | "Settings";
 
@@ -15,8 +13,6 @@ const navigation: { label: AppPage; icon: string }[] = [
   { label: "Dashboard", icon: "dashboard" },
   { label: "Inventory", icon: "inventory" },
   { label: "Stock Management", icon: "stock" },
-  { label: "Suppliers", icon: "suppliers" },
-  { label: "Purchase Orders", icon: "orders" },
   { label: "Reports", icon: "reports" },
   { label: "Settings", icon: "settings" },
 ];
@@ -56,20 +52,6 @@ function NavigationIcon({ name }: { name: string }) {
           <path d="M4 19V5m0 14h16" />
           <path d="m7 15 4-4 3 2 5-6" />
           <path d="M16 7h3v3" />
-        </svg>
-      );
-    case "suppliers":
-      return (
-        <svg {...common}>
-          <circle cx="9" cy="8" r="3" />
-          <path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20M16 5.5a3 3 0 0 1 0 5.8m2 3a4.5 4.5 0 0 1 2.5 4.1V20" />
-        </svg>
-      );
-    case "orders":
-      return (
-        <svg {...common}>
-          <path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z" />
-          <path d="M14 3.5v5h5M8 13h8M8 17h8" />
         </svg>
       );
     case "reports":
@@ -128,9 +110,6 @@ function NavLinks({
             <NavigationIcon name={icon} />
             {label}
             {[
-              "Stock Management",
-              "Suppliers",
-              "Purchase Orders",
               "Reports",
               "Settings",
             ].includes(label) && (

@@ -1,14 +1,23 @@
 import { useState } from "react";
 import Item from "./Item";
-import { useInventory } from "../hooks/useInventory";
+import type { InventoryItem } from "../types/dataModels";
 import { Badge, Card, EmptyState, LoadingState, SelectInput, TextInput } from "./ui";
 
 interface InventoryListProps {
+  items: InventoryItem[];
+  loading: boolean;
+  error: string;
   categories: string[];
+  onQuantityUpdated: (itemId: string, quantity: number) => void;
 }
 
-export default function InventoryList({ categories }: InventoryListProps) {
-  const { items, loading, error } = useInventory();
+export default function InventoryList({
+  items,
+  loading,
+  error,
+  categories,
+  onQuantityUpdated,
+}: InventoryListProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
 
@@ -105,6 +114,7 @@ export default function InventoryList({ categories }: InventoryListProps) {
                   lowThreshold={item.lowThreshold}
                   category={item.category}
                   unit={item.unit}
+                  onQuantityUpdated={onQuantityUpdated}
                 />
               ))}
             </tbody>

@@ -1,11 +1,15 @@
 import type { InventoryItem } from "../types/inventory";
-import { useInventory } from "../hooks/useInventory";
 import { Badge, Card, EmptyState, LoadingState } from "./ui";
 
-export default function InventoryReadOnly() {
-  const { items, loading, error } = useInventory();
-
-  // Group items by category
+export default function InventoryReadOnly({
+  items,
+  loading,
+  error,
+}: {
+  items: InventoryItem[];
+  loading: boolean;
+  error: string;
+}) {
   const grouped: Record<string, InventoryItem[]> = items.reduce(
     (acc, item) => {
       if (!acc[item.category]) acc[item.category] = [];

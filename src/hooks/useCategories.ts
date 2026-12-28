@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { fetchCategories } from "../services/categoryService";
 import type { Category } from "../types/dataModels";
 
-export function useCategories(userId: string | undefined) {
+export function useCategories(
+  userId: string | undefined,
+  enabled = true,
+) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !enabled) return;
 
     const loadCategories = async () => {
       setError("");
@@ -24,7 +27,7 @@ export function useCategories(userId: string | undefined) {
     };
 
     void loadCategories();
-  }, [userId]);
+  }, [userId, enabled]);
 
   return { categories, setCategories, error };
 }

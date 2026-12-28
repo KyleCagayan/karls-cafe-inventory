@@ -33,6 +33,21 @@ export function getBusinessDate(date = new Date()): string {
   return dateKeyFromParts(dateFormatter.formatToParts(date));
 }
 
+export function shiftBusinessDate(dateKey: string, dayOffset: number): string {
+  assertBusinessDate(dateKey);
+  if (!Number.isInteger(dayOffset)) {
+    throw new Error("Business date offset must be a whole number of days.");
+  }
+
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + dayOffset));
+  return [
+    String(shifted.getUTCFullYear()).padStart(4, "0"),
+    String(shifted.getUTCMonth() + 1).padStart(2, "0"),
+    String(shifted.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 export function assertBusinessDate(dateKey: string): void {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
     throw new Error("Date must use the YYYY-MM-DD format.");

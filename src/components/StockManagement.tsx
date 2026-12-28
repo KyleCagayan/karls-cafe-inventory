@@ -26,7 +26,7 @@ import {
 interface StockManagementProps {
   items: Pick<InventoryItem, "id" | "name" | "quantity" | "unit">[];
   inventoryLoading: boolean;
-  onStockUpdated: () => Promise<void>;
+  onStockUpdated: (itemId: string, quantity: number) => void;
 }
 
 export default function StockManagement({
@@ -138,7 +138,7 @@ export default function StockManagement({
 
     setSubmitting(true);
     try {
-      await applyStockChange({
+      const result = await applyStockChange({
         inventoryItemId,
         kind,
         quantityChange,
@@ -148,7 +148,7 @@ export default function StockManagement({
       setNote("");
       setSubmitMessage("Stock updated and added to today's daily totals.");
       setHistoryRefresh((refresh) => refresh + 1);
-      await onStockUpdated();
+      onStockUpdated(inventoryItemId, result.resultingQuantity);
     } catch (error: unknown) {
       setSubmitError(
         error instanceof Error ? error.message : "Unable to update stock.",

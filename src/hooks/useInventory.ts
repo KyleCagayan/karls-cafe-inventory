@@ -54,5 +54,16 @@ export function useInventory() {
     }
   }, []);
 
-  return { items, loading, error, refresh };
+  const updateLocalQuantity = useCallback(
+    (itemId: string, quantity: number) => {
+      setItems((currentItems) =>
+        currentItems.map((item) =>
+          item.id === itemId ? { ...item, quantity } : item,
+        ),
+      );
+    },
+    [],
+  );
+
+  return { items, loading, error, refresh, updateLocalQuantity };
 }
