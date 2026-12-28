@@ -105,7 +105,7 @@ orders also link to a supplier by ID.
 One document aggregates all stock changes for one inventory item during one
 calendar day in the cafe's `America/New_York` timezone. Its deterministic
 document ID prevents duplicate daily records for an item and date. The date
-field supports an equality query for the daily history view.
+field supports equality and bounded date-range history queries.
 
 | Field | Requirement | Meaning |
 |---|---|---|
@@ -117,6 +117,7 @@ field supports an equality query for the daily history view.
 | `netQuantityChange` | Required | `totalAdded - totalRemoved + adjustmentIncrease - adjustmentDecrease`. |
 | `businessDayStart`, `businessDayEnd` | Required | Timestamp bounds for the cafe-local day, including daylight-saving transitions. |
 | `notes` | Required | Optional user notes retained for changes during the day. |
+| `userIds` | Required for new writes; optional on legacy records | Unique UIDs of users who contributed a stock change to this daily aggregate. Existing records without the field have no recoverable contributor attribution; an update while the business day is still open records only the updating user. |
 | `createdAt`, `updatedAt` | Required | Server timestamps; `updatedAt` changes on each aggregate update. |
 
 Stock operations and the aggregate are written in one Firestore transaction.
@@ -134,6 +135,12 @@ clients is required. Existing
 `inventory/{itemId}/stockTransactions/{transactionId}` documents are retained
 and readable for compatibility, but new stock operations do not write
 per-operation documents there.
+
+The history page queries a selected inclusive date range, then filters daily
+records by item, contributor, and operation types present in each aggregate.
+An aggregate may include additions, removals, and adjustments on the same day,
+so an operation-type filter means “the day includes this kind,” not that the
+daily record represents one individual operation.
 
 ### `purchaseOrders/{orderId}`
 
@@ -177,11 +184,12 @@ length/format limits. Firestore security rules enforce authentication and
 data-integrity constraints for client writes.
 
 Inventory, category, supplier, purchase-order, and daily stock aggregate reads
-are shared across signed-in users; UIDs are creator metadata, not query
-filters. Lists are sorted client-side, avoiding equality-plus-order composite
-indexes. Daily history uses a date equality filter, and legacy stock history
-and order-line subcollections use a single-field timestamp ordering. No new
-composite index is introduced by this model.
+are shared across signed-in users; creator UIDs are not access filters.
+Daily aggregate contributor UIDs support history filtering but do not grant
+or restrict access. Inventory discovery filters and sorting are applied to
+the already-loaded inventory set. Daily history uses a bounded date-range
+query; legacy stock history and order-line subcollections use a single-field
+timestamp ordering. No new composite index is introduced by this model.
 
 The dashboard derives counts and valuation-by-category data from the inventory
 collection read it already needs. It reads daily aggregates for the most recent
@@ -197,6 +205,10 @@ amounts in different currencies are kept separate rather than converted.
   first stock change. Existing per-operation history is not backfilled into
   daily aggregates; daily history begins with the first operation recorded by
   this implementation.
+- Publish the updated rules before deploying client code that writes
+  contributor UIDs. No data migration is needed. Historical aggregate
+  documents remain readable without `userIds` and cannot be backfilled with
+  accurate contributors from aggregated data.
 - Publish the reviewed [`firestore.rules`](../firestore.rules) in Firebase
   Console → Firestore Database → Rules. Cafe operational data is available
   to any authenticated user; user profiles remain private to their owner.

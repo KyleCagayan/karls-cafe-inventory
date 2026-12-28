@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   applyStockChange,
-  fetchDailyStockTransactions,
+  fetchRecentDailyStockTransactions,
 } from "../services/stockTransactionService";
 import {
   formatBusinessDate,
   getBusinessDate,
 } from "../services/businessCalendar";
+import {
+  createDefaultDailyTransactionFilters,
+  filterDailyTransactions,
+  matchChoice,
+  type DailyTransactionFilters,
+} from "../services/inventoryDiscovery";
 import type {
   DailyStockTransaction,
   InventoryItem,
@@ -27,12 +33,18 @@ interface StockManagementProps {
   items: Pick<InventoryItem, "id" | "name" | "quantity" | "unit">[];
   inventoryLoading: boolean;
   onStockUpdated: (itemId: string, quantity: number) => void;
+  filters: DailyTransactionFilters;
+  onFiltersChange: (changes: Partial<DailyTransactionFilters>) => void;
+  currentUserId: string;
 }
 
 export default function StockManagement({
   items,
   inventoryLoading,
   onStockUpdated,
+  filters,
+  onFiltersChange,
+  currentUserId,
 }: StockManagementProps) {
   const [inventoryItemId, setInventoryItemId] = useState("");
   const [kind, setKind] = useState<StockTransactionKind>("addition");
@@ -41,7 +53,6 @@ export default function StockManagement({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitMessage, setSubmitMessage] = useState("");
-  const [selectedDate, setSelectedDate] = useState(getBusinessDate);
   const [today, setToday] = useState(getBusinessDate);
   const previousToday = useRef(today);
   const [dailyRecords, setDailyRecords] = useState<DailyStockTransaction[]>([]);
@@ -65,9 +76,12 @@ export default function StockManagement({
     if (previousToday.current !== today) {
       const lastToday = previousToday.current;
       previousToday.current = today;
-      setSelectedDate((date) => (date === lastToday ? today : date));
+      onFiltersChange({
+        dateFrom: filters.dateFrom === lastToday ? today : filters.dateFrom,
+        dateTo: filters.dateTo === lastToday ? today : filters.dateTo,
+      });
     }
-  }, [today]);
+  }, [filters.dateFrom, filters.dateTo, onFiltersChange, today]);
 
   useEffect(() => {
     let active = true;
@@ -76,7 +90,10 @@ export default function StockManagement({
       setHistoryLoading(true);
       setHistoryError("");
       try {
-        const records = await fetchDailyStockTransactions(selectedDate);
+        const records = await fetchRecentDailyStockTransactions(
+          filters.dateFrom,
+          filters.dateTo,
+        );
         if (active) setDailyRecords(records);
       } catch (error: unknown) {
         if (active) {
@@ -95,11 +112,15 @@ export default function StockManagement({
     return () => {
       active = false;
     };
-  }, [selectedDate, historyRefresh]);
+  }, [filters.dateFrom, filters.dateTo, historyRefresh]);
 
+  const filteredRecords = useMemo(
+    () => filterDailyTransactions(dailyRecords, filters),
+    [dailyRecords, filters],
+  );
   const totals = useMemo(
     () =>
-      dailyRecords.reduce(
+      filteredRecords.reduce(
         (sum, record) => ({
           added: sum.added + record.totalAdded,
           removed: sum.removed + record.totalRemoved,
@@ -107,6 +128,11 @@ export default function StockManagement({
         }),
         { added: 0, removed: 0, net: 0 },
       ),
+    [filteredRecords],
+  );
+  const contributors = useMemo(
+    () =>
+      [...new Set(dailyRecords.flatMap((record) => record.userIds))].sort(),
     [dailyRecords],
   );
 
@@ -147,7 +173,9 @@ export default function StockManagement({
       setQuantity("");
       setNote("");
       setSubmitMessage("Stock updated and added to today's daily totals.");
-      setHistoryRefresh((refresh) => refresh + 1);
+      if (filters.dateFrom <= today && today <= filters.dateTo) {
+        setHistoryRefresh((refresh) => refresh + 1);
+      }
       onStockUpdated(inventoryItemId, result.resultingQuantity);
     } catch (error: unknown) {
       setSubmitError(
@@ -197,7 +225,13 @@ export default function StockManagement({
             <SelectInput
               value={kind}
               onChange={(event) =>
-                setKind(event.target.value as StockTransactionKind)
+                setKind(
+                  matchChoice<StockTransactionKind>(
+                    event.target.value,
+                    ["addition", "removal", "adjustment"],
+                    kind,
+                  ),
+                )
               }
               disabled={submitting}
             >
@@ -274,23 +308,114 @@ export default function StockManagement({
         <div className="flex flex-col gap-4 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
           <div>
             <h2 className="font-semibold text-slate-900">
-              Daily stock changes — {formatBusinessDate(selectedDate)}
+              Daily stock changes —{" "}
+              {filters.dateFrom === filters.dateTo
+                ? formatBusinessDate(filters.dateFrom)
+                : `${formatBusinessDate(filters.dateFrom)} – ${formatBusinessDate(filters.dateTo)}`}
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              One aggregated row per item changed on the selected date.
+              One aggregated row per item per business day. Type filters match
+              days that include that operation.
             </p>
           </div>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() =>
+              onFiltersChange(createDefaultDailyTransactionFilters(today))
+            }
+            disabled={
+              filters.dateFrom === today &&
+              filters.dateTo === today &&
+              filters.kind === "all" &&
+              !filters.inventoryItemId &&
+              !filters.userId
+            }
+          >
+            Reset filters
+          </Button>
+        </div>
+
+        <div className="grid gap-3 border-b border-slate-100 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <label className="space-y-1 text-sm font-medium text-slate-700">
-            History date
+            From
             <TextInput
               type="date"
-              value={selectedDate}
+              value={filters.dateFrom}
               max={today}
               onChange={(event) => {
-                if (event.target.value) setSelectedDate(event.target.value);
+                if (event.target.value) {
+                  onFiltersChange({ dateFrom: event.target.value });
+                }
               }}
-              className="w-full sm:w-auto"
             />
+          </label>
+          <label className="space-y-1 text-sm font-medium text-slate-700">
+            To
+            <TextInput
+              type="date"
+              value={filters.dateTo}
+              max={today}
+              onChange={(event) => {
+                if (event.target.value) {
+                  onFiltersChange({ dateTo: event.target.value });
+                }
+              }}
+            />
+          </label>
+          <label className="space-y-1 text-sm font-medium text-slate-700">
+            Operation type
+            <SelectInput
+              value={filters.kind}
+              onChange={(event) =>
+                onFiltersChange({
+                  kind: matchChoice<DailyTransactionFilters["kind"]>(
+                    event.target.value,
+                    ["all", "addition", "removal", "adjustment"],
+                    filters.kind,
+                  ),
+                })
+              }
+            >
+              <option value="all">All operation types</option>
+              <option value="addition">Addition</option>
+              <option value="removal">Removal</option>
+              <option value="adjustment">Adjustment</option>
+            </SelectInput>
+          </label>
+          <label className="space-y-1 text-sm font-medium text-slate-700">
+            Inventory item
+            <SelectInput
+              value={filters.inventoryItemId}
+              onChange={(event) =>
+                onFiltersChange({ inventoryItemId: event.target.value })
+              }
+            >
+              <option value="">All items</option>
+              {items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </SelectInput>
+          </label>
+          <label className="space-y-1 text-sm font-medium text-slate-700">
+            Contributor
+            <SelectInput
+              value={filters.userId}
+              onChange={(event) =>
+                onFiltersChange({ userId: event.target.value })
+              }
+            >
+              <option value="">All contributors</option>
+              {contributors.map((userId) => (
+                <option key={userId} value={userId}>
+                  {userId === currentUserId
+                    ? "You"
+                    : `User ${userId.slice(0, 8)}`}
+                </option>
+              ))}
+            </SelectInput>
           </label>
         </div>
 
@@ -300,10 +425,18 @@ export default function StockManagement({
           <p className="p-6 text-sm text-rose-700" role="alert">
             {historyError}
           </p>
-        ) : dailyRecords.length === 0 ? (
+        ) : filteredRecords.length === 0 ? (
           <EmptyState
-            title="No stock changes on this date"
-            description="Items will appear here after stock is added, removed, or adjusted."
+            title={
+              dailyRecords.length === 0
+                ? "No stock changes in this date range"
+                : "No stock changes match these filters"
+            }
+            description={
+              dailyRecords.length === 0
+                ? "Items will appear here after stock is added, removed, or adjusted."
+                : "Try widening the date range or clearing one or more filters."
+            }
           />
         ) : (
           <>
@@ -318,10 +451,12 @@ export default function StockManagement({
               />
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-left">
+              <table className="w-full min-w-[1240px] text-left">
                 <thead className="bg-white text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <tr>
+                    <th scope="col" className="px-4 py-3">Date</th>
                     <th scope="col" className="px-4 py-3 sm:px-6">Item</th>
+                    <th scope="col" className="px-4 py-3">Contributors</th>
                     <th scope="col" className="px-4 py-3 text-right">Opening</th>
                     <th scope="col" className="px-4 py-3 text-right">Added</th>
                     <th scope="col" className="px-4 py-3 text-right">Removed</th>
@@ -332,11 +467,14 @@ export default function StockManagement({
                   </tr>
                 </thead>
                 <tbody>
-                  {dailyRecords.map((record) => (
+                  {filteredRecords.map((record) => (
                     <tr
                       key={record.id}
                       className="border-t border-slate-100 text-sm"
                     >
+                      <td className="px-4 py-4 text-slate-600">
+                        {formatBusinessDate(record.date)}
+                      </td>
                       <td className="px-4 py-4 sm:px-6">
                         <p className="font-medium text-slate-900">
                           {record.inventoryItemName}
@@ -346,6 +484,17 @@ export default function StockManagement({
                             {record.notes.join(" · ")}
                           </p>
                         )}
+                      </td>
+                      <td className="px-4 py-4 text-sm text-slate-600">
+                        {record.userIds.length === 0
+                          ? "Not tracked"
+                          : record.userIds
+                              .map((userId) =>
+                                userId === currentUserId
+                                  ? "You"
+                                  : `User ${userId.slice(0, 8)}`,
+                              )
+                              .join(", ")}
                       </td>
                       <QuantityCell value={record.openingQuantity} />
                       <QuantityCell value={record.totalAdded} />

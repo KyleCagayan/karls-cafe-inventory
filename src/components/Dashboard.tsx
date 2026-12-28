@@ -1,11 +1,21 @@
 import { signOut, type User } from "firebase/auth";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useCategories } from "../hooks/useCategories";
 import { useInventory } from "../hooks/useInventory";
+import { useSuppliers } from "../hooks/useSuppliers";
+import {
+  createDefaultDailyTransactionFilters,
+  createDefaultInventoryFilters,
+  filterAndSortInventory,
+  type DailyTransactionFilters,
+  type InventoryFilters as InventoryFilterState,
+} from "../services/inventoryDiscovery";
+import { getBusinessDate } from "../services/businessCalendar";
 import type { AppPage } from "./AppLayout";
 import AppLayout from "./AppLayout";
 import AddItem from "./AddItem";
 import DashboardHome from "./DashboardHome";
+import InventoryFilters from "./InventoryFilters";
 import InventoryList from "./InventoryList";
 import InventoryReadOnly from "./InventoryReadOnly";
 import StockManagement from "./StockManagement";
@@ -28,6 +38,11 @@ export default function Dashboard({ user }: Props) {
     activePage === "Inventory",
   );
   const {
+    suppliers,
+    loading: suppliersLoading,
+    error: suppliersError,
+  } = useSuppliers(activePage === "Inventory");
+  const {
     items,
     loading: inventoryLoading,
     error: inventoryError,
@@ -36,8 +51,28 @@ export default function Dashboard({ user }: Props) {
   } = useInventory();
   const [viewMode, setViewMode] = useState<"edit" | "readonly">("edit");
   const [showAddItem, setShowAddItem] = useState(false);
-  const [inventoryKey, setInventoryKey] = useState(0);
   const [logoutError, setLogoutError] = useState("");
+  const [inventoryFilters, setInventoryFilters] = useState<InventoryFilterState>(
+    createDefaultInventoryFilters,
+  );
+  const [transactionFilters, setTransactionFilters] =
+    useState<DailyTransactionFilters>(() =>
+      createDefaultDailyTransactionFilters(getBusinessDate()),
+    );
+  const filteredInventory = useMemo(
+    () => filterAndSortInventory(items, inventoryFilters),
+    [items, inventoryFilters],
+  );
+  const categoryOptions = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...categories.map((category) => category.name),
+          ...items.map((item) => item.category),
+        ]),
+      ].sort((left, right) => left.localeCompare(right)),
+    [categories, items],
+  );
 
   const handleLogout = async () => {
     setLogoutError("");
@@ -49,6 +84,11 @@ export default function Dashboard({ user }: Props) {
       );
     }
   };
+  const updateInventoryFilters = (changes: Partial<InventoryFilterState>) =>
+    setInventoryFilters((current) => ({ ...current, ...changes }));
+  const updateTransactionFilters = (
+    changes: Partial<DailyTransactionFilters>,
+  ) => setTransactionFilters((current) => ({ ...current, ...changes }));
 
   return (
     <AppLayout
@@ -112,18 +152,29 @@ export default function Dashboard({ user }: Props) {
               {categoriesError}
             </p>
           )}
+          <InventoryFilters
+            filters={inventoryFilters}
+            categories={categoryOptions}
+            suppliers={suppliers}
+            suppliersLoading={suppliersLoading}
+            suppliersError={suppliersError}
+            resultCount={filteredInventory.length}
+            totalCount={items.length}
+            onChange={updateInventoryFilters}
+            onReset={() => setInventoryFilters(createDefaultInventoryFilters())}
+          />
           {viewMode === "edit" ? (
             <InventoryList
-              key={inventoryKey}
-              items={items}
+              items={filteredInventory}
+              totalCount={items.length}
               loading={inventoryLoading}
               error={inventoryError}
-              categories={categories.map((category) => category.name)}
               onQuantityUpdated={updateLocalQuantity}
             />
           ) : (
             <InventoryReadOnly
-              items={items}
+              items={filteredInventory}
+              totalCount={items.length}
               loading={inventoryLoading}
               error={inventoryError}
             />
@@ -138,7 +189,6 @@ export default function Dashboard({ user }: Props) {
               setCategories={setCategories}
               onComplete={() => {
                 setShowAddItem(false);
-                setInventoryKey((key) => key + 1);
                 void refresh();
               }}
             />
@@ -149,6 +199,9 @@ export default function Dashboard({ user }: Props) {
           items={items}
           inventoryLoading={inventoryLoading}
           onStockUpdated={updateLocalQuantity}
+          filters={transactionFilters}
+          onFiltersChange={updateTransactionFilters}
+          currentUserId={user.uid}
         />
       ) : (
         <EmptyState

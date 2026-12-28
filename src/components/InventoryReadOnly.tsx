@@ -3,10 +3,12 @@ import { Badge, Card, EmptyState, LoadingState } from "./ui";
 
 export default function InventoryReadOnly({
   items,
+  totalCount,
   loading,
   error,
 }: {
   items: InventoryItem[];
+  totalCount: number;
   loading: boolean;
   error: string;
 }) {
@@ -27,8 +29,12 @@ export default function InventoryReadOnly({
         <LoadingState />
       ) : items.length === 0 ? (
         <EmptyState
-          title="Your inventory is empty"
-          description="Items will appear here after they are added to the inventory."
+          title={totalCount === 0 ? "Your inventory is empty" : "No items found"}
+          description={
+            totalCount === 0
+              ? "Items will appear here after they are added to the inventory."
+              : "Try changing the search, filters, or sort options above."
+          }
         />
       ) : (
         <div className="divide-y divide-slate-100">

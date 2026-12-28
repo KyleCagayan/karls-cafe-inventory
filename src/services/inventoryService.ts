@@ -223,6 +223,7 @@ export async function addInventoryItem(
           businessDayStart: Timestamp.fromDate(bounds.start),
           businessDayEnd: Timestamp.fromDate(bounds.end),
           notes: [],
+          userIds: [userId],
           createdAt: timestamp,
           updatedAt: timestamp,
         },

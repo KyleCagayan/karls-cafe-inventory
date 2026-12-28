@@ -118,6 +118,7 @@ export interface DailyStockTransaction extends Timestamped {
   businessDayStart: Timestamp;
   businessDayEnd: Timestamp;
   notes: string[];
+  userIds: string[];
 }
 
 export interface StockChangeInput {

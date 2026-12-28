@@ -121,6 +121,32 @@ service cloud.firestore {
           data.openingQuantity + data.netQuantityChange + 0.0000001;
     }
 
+    function validNewDailyStockUsers(data) {
+      return data.userIds is list &&
+        data.userIds.size() == 1 &&
+        data.userIds[0] == request.auth.uid;
+    }
+
+    function validUpdatedDailyStockUsers(oldData, newData) {
+      return newData.userIds is list &&
+        request.auth.uid in newData.userIds &&
+        (
+          !oldData.keys().hasAny(["userIds"])
+            ? newData.userIds.size() == 1
+            : (
+              oldData.userIds is list &&
+              newData.userIds.hasAll(oldData.userIds) &&
+              (
+                newData.userIds.size() == oldData.userIds.size() ||
+                (
+                  newData.userIds.size() == oldData.userIds.size() + 1 &&
+                  !(request.auth.uid in oldData.userIds)
+                )
+              )
+            )
+        );
+    }
+
     function supplierExistsForCaller(supplierId) {
       return signedIn() &&
         exists(
@@ -318,6 +344,7 @@ service cloud.firestore {
           "businessDayStart",
           "businessDayEnd",
           "notes",
+          "userIds",
           "createdAt",
           "updatedAt"
         ]) &&
@@ -335,6 +362,7 @@ service cloud.firestore {
           "businessDayStart",
           "businessDayEnd",
           "notes",
+          "userIds",
           "createdAt",
           "updatedAt"
         ]) &&
@@ -351,6 +379,7 @@ service cloud.firestore {
         request.resource.data.businessDayStart <= request.time &&
         request.time < request.resource.data.businessDayEnd &&
         request.resource.data.notes is list &&
+        validNewDailyStockUsers(request.resource.data) &&
         request.resource.data.createdAt == request.time &&
         request.resource.data.updatedAt == request.time &&
         existsAfter(
@@ -386,9 +415,14 @@ service cloud.firestore {
           "adjustmentIncrease",
           "adjustmentDecrease",
           "notes",
+          "userIds",
           "updatedAt"
         ]) &&
         request.resource.data.updatedAt == request.time &&
+        validUpdatedDailyStockUsers(
+          resource.data,
+          request.resource.data
+        ) &&
         request.resource.data.totalAdded >= resource.data.totalAdded &&
         request.resource.data.totalRemoved >= resource.data.totalRemoved &&
         request.resource.data.adjustmentIncrease >=

@@ -28,10 +28,21 @@ import { requireCurrentUserId } from "./currentUser";
 import { validateStockChange } from "./dataValidation";
 import { readInventoryQuantity } from "./inventoryService";
 
+function isStringArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((entry: unknown) => typeof entry === "string")
+  );
+}
+
 function mapDailyStockRecord(
   id: string,
   data: Record<string, unknown>,
 ): DailyStockTransaction {
+  const userIds = data.userIds === undefined ? [] : data.userIds;
+  if (!isStringArray(userIds)) {
+    throw new Error(`Daily stock record ${id} has invalid user IDs.`);
+  }
   if (
     typeof data.inventoryItemId !== "string" ||
     typeof data.inventoryItemName !== "string" ||
@@ -110,6 +121,7 @@ function mapDailyStockRecord(
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
     notes: data.notes,
+    userIds,
   };
 }
 
@@ -120,7 +132,7 @@ async function commitStockChange(
   note?: string,
   targetQuantity?: number,
 ): Promise<{ dailyRecordId: string; resultingQuantity: number } | null> {
-  requireCurrentUserId();
+  const currentUserId = requireCurrentUserId();
   const inventoryRef = doc(db, "inventory", inventoryItemId);
   let committedResult: {
     dailyRecordId: string;
@@ -195,6 +207,7 @@ async function commitStockChange(
       adjustmentIncrease -
       adjustmentDecrease;
     const notes = [...(existing?.notes ?? [])];
+    const userIds = [...new Set([...(existing?.userIds ?? []), currentUserId])];
     const normalizedNote = note?.trim();
     if (normalizedNote) notes.push(normalizedNote);
 
@@ -223,6 +236,7 @@ async function commitStockChange(
       businessDayStart: Timestamp.fromDate(bounds.start),
       businessDayEnd: Timestamp.fromDate(bounds.end),
       notes,
+      userIds,
       createdAt: existing?.createdAt ?? serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
