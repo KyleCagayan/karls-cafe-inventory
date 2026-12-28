@@ -71,8 +71,12 @@ export default function AddItem({
       setNewCategory("");
       setAddingNewCategory(false);
       onComplete();
-    } catch {
-      setError("The item could not be saved. Please try again.");
+    } catch (saveError: unknown) {
+      setError(
+        saveError instanceof Error
+          ? `The item could not be saved: ${saveError.message}`
+          : "The item could not be saved. Please try again.",
+      );
     } finally {
       setSaving(false);
     }

@@ -93,9 +93,9 @@ export function validateSupplier(input: NewSupplier): void {
     if (!Number.isInteger(days)) {
       throw new Error("Lead time must be a whole number of days.");
     }
-    if (input.active !== undefined && typeof input.active !== "boolean") {
-      throw new Error("Supplier active status must be a boolean.");
-    }
+  }
+  if (input.active !== undefined && typeof input.active !== "boolean") {
+    throw new Error("Supplier active status must be a boolean.");
   }
 }
 
