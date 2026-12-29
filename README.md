@@ -9,9 +9,17 @@ daily stock activity.
 - **Inventory dashboard** with item and quantity totals, low- and out-of-stock
   counts, inventory valuation, low-stock items, recent stock movement, and
   recent stock activity.
-- **Inventory discovery** with search, combined filters, and sorting.
+- **Inventory discovery** with search by item name, SKU, or category; category,
+  stock-status, and active-status filters; and sorting.
+- **Inventory item management** in the Manage Items tab. Reuse inventory search
+  to select and edit an item's name, category, quantity, unit, and low-stock
+  threshold. Items can be activated or deactivated; the Delete item action
+  deactivates the record rather than removing it, preserving its stock history.
+- **Configurable low-stock thresholds** when adding or editing items. New items
+  default to a threshold of 2.
 - **Stock management** for additions, removals, and adjustments, with
-  validation that prevents negative inventory.
+  validation that prevents negative inventory. Quantity edits in Manage Items
+  are recorded as stock adjustments in daily history.
 - **Daily stock history** that aggregates changes into one record per item per
   cafe business day. The history supports date, item, contributor, and
   transaction-type filters.
@@ -103,7 +111,7 @@ collections include:
 
 - `users/{uid}` — the signed-in user's private profile.
 - `inventory/{itemId}` — current item quantities, unit, category, thresholds,
-  and optional cost and SKU details.
+  active status, and optional cost and SKU details.
 - `categories/{categoryId}` — inventory categories.
 - `dailyStockTransactions/{date__itemId}` — one aggregate per item and business
   date.
@@ -118,6 +126,12 @@ Business dates use the `America/New_York` timezone. A new date creates a new
 aggregate on that item's next stock change; earlier aggregates are retained.
 The history collection begins recording when the new stock-tracking workflow
 is used and is not backfilled from legacy per-operation records.
+
+Manage Items saves changes to the existing inventory document, so its document
+ID remains unchanged. Quantity changes are recorded atomically with the daily
+stock aggregate as adjustments. Deactivating or deleting an item updates its
+active status but keeps the inventory record and history; the item can be
+reactivated later.
 
 For collection fields, compatibility details, relationships, and security-rule
 notes, see [`docs/firestore-data-model.md`](docs/firestore-data-model.md).
@@ -142,5 +156,7 @@ firebase.json  Firebase CLI and emulator configuration
 - User profiles are readable and writable only by their owner.
 - Inventory, categories, and daily stock history are shared among authenticated
   users; creator IDs are metadata, not access restrictions.
+- The application does not hard-delete inventory documents. Its Delete item
+  action deactivates the item and retains related history.
 - Review the rules and Firebase project before deploying. Deploying rules is a
   separate step from building or hosting the web app.
