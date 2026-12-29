@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AddItem from "../src/components/AddItem";
@@ -16,7 +17,7 @@ vi.mock("../src/services/categoryService", () => ({
   addCategory: vi.fn(),
 }));
 
-describe("AddItem error handling", () => {
+describe("AddItem", () => {
   afterEach(cleanup);
 
   beforeEach(() => {
@@ -43,5 +44,30 @@ describe("AddItem error handling", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Missing or insufficient permissions.",
     );
+  });
+
+  it("submits the selected low-stock threshold", async () => {
+    vi.mocked(addInventoryItem).mockResolvedValue("qa-item");
+    render(
+      <AddItem
+        categories={[]}
+        setCategories={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Item name"), {
+      target: { value: "QA item" },
+    });
+    fireEvent.change(screen.getByLabelText("Low-stock threshold"), {
+      target: { value: "6" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add inventory item" }));
+
+    await waitFor(() => {
+      expect(addInventoryItem).toHaveBeenCalledWith(
+        expect.objectContaining({ lowThreshold: 6 }),
+      );
+    });
   });
 });

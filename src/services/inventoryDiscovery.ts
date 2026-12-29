@@ -13,7 +13,6 @@ export interface InventoryFilters {
   search: string;
   category: string;
   stockStatus: InventoryStockStatus;
-  supplierId: string;
   activeStatus: InventoryActiveStatus;
   sortBy: InventorySortField;
   sortDirection: SortDirection;
@@ -40,7 +39,6 @@ export function createDefaultInventoryFilters(): InventoryFilters {
     search: "",
     category: "",
     stockStatus: "all",
-    supplierId: "",
     activeStatus: "all",
     sortBy: "name",
     sortDirection: "asc",
@@ -146,8 +144,6 @@ export function filterAndSortInventory(
           item.quantity > 0 &&
           item.quantity <= item.lowThreshold) ||
         (filters.stockStatus === "in" && item.quantity > item.lowThreshold);
-      const matchesSupplier =
-        !filters.supplierId || item.supplierId === filters.supplierId;
       const matchesActiveStatus =
         filters.activeStatus === "all" ||
         (filters.activeStatus === "active" && item.active !== false) ||
@@ -157,7 +153,6 @@ export function filterAndSortInventory(
         matchesSearch &&
         matchesCategory &&
         matchesStockStatus &&
-        matchesSupplier &&
         matchesActiveStatus
       );
     })

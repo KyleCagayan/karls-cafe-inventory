@@ -16,9 +16,14 @@ service cloud.firestore {
           get(
             /databases/$(database)/documents/categories/$(data.categoryId)
           ).data.name is string &&
-          get(
-            /databases/$(database)/documents/categories/$(data.categoryId)
-          ).data.active != false
+          (
+            !get(
+              /databases/$(database)/documents/categories/$(data.categoryId)
+            ).data.keys().hasAny(["active"]) ||
+            get(
+              /databases/$(database)/documents/categories/$(data.categoryId)
+            ).data.active == true
+          )
         );
     }
 

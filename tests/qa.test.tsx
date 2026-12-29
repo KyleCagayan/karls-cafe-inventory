@@ -13,8 +13,10 @@ import {
   signOut,
 } from "firebase/auth";
 import {
+  deleteField,
   doc,
   getDoc,
+  updateDoc,
 } from "firebase/firestore";
 import { deleteApp, initializeApp, type FirebaseOptions } from "firebase/app";
 import { connectFirestoreEmulator } from "firebase/firestore";
@@ -56,6 +58,7 @@ import {
   fetchSuppliers,
   addSupplier,
 } from "../src/services/supplierService";
+import { addCategory } from "../src/services/categoryService";
 import {
   applyStockChange,
   fetchDailyStockTransactions,
@@ -313,13 +316,11 @@ describe("pure validation and calculation checks", () => {
     expect(findIds({ stockStatus: "out" })).toEqual(["bread"]);
     expect(findIds({ stockStatus: "low" })).toEqual(["milk"]);
     expect(findIds({ stockStatus: "in" })).toEqual(["beans"]);
-    expect(findIds({ supplierId: "supplier-b" })).toEqual(["milk"]);
     expect(findIds({ activeStatus: "inactive" })).toEqual(["milk"]);
     expect(
       findIds({
         category: "Dairy",
         stockStatus: "low",
-        supplierId: "supplier-b",
         activeStatus: "inactive",
       }),
     ).toEqual(["milk"]);
@@ -498,6 +499,29 @@ describe.skipIf(!emulatorsAvailable)("Firebase emulator integration", () => {
     const loaded = await fetchInventory();
     expect(loaded).toHaveLength(2);
     expect(loaded.map(({ sku }) => sku)).toEqual(["DUP-01", "DUP-01"]);
+  });
+
+  it("creates positive opening stock linked to a legacy category without active", async () => {
+    await createSignedInUser();
+    const categoryId = await addCategory("QA category");
+    await updateDoc(doc(db, "categories", categoryId), {
+      active: deleteField(),
+    });
+
+    const itemId = await addInventoryItem(
+      createItemInput({
+        name: "QA item with category",
+        category: "QA category",
+        categoryId,
+        quantity: 2,
+      }),
+    );
+
+    expect((await fetchInventory()).find(({ id }) => id === itemId)).toMatchObject({
+      category: "QA category",
+      categoryId,
+      quantity: 2,
+    });
   });
 
   it("rejects missing suppliers and allows inactive items to be discovered", async () => {

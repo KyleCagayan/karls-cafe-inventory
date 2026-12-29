@@ -3,15 +3,11 @@ import {
   matchChoice,
   type InventoryFilters as InventoryFilterValues,
 } from "../services/inventoryDiscovery";
-import type { Supplier } from "../types/dataModels";
 import { Button, Card, SelectInput, TextInput } from "./ui";
 
 interface InventoryFiltersProps {
   filters: InventoryFilterValues;
   categories: string[];
-  suppliers: Pick<Supplier, "id" | "name">[];
-  suppliersLoading: boolean;
-  suppliersError: string;
   resultCount: number;
   totalCount: number;
   onChange: (changes: Partial<InventoryFilterValues>) => void;
@@ -21,9 +17,6 @@ interface InventoryFiltersProps {
 export default function InventoryFilters({
   filters,
   categories,
-  suppliers,
-  suppliersLoading,
-  suppliersError,
   resultCount,
   totalCount,
   onChange,
@@ -96,21 +89,6 @@ export default function InventoryFilters({
           <option value="in">In stock</option>
         </SelectInput>
         <SelectInput
-          aria-label="Filter by supplier"
-          value={filters.supplierId}
-          onChange={(event) => onChange({ supplierId: event.target.value })}
-          disabled={suppliersLoading}
-        >
-          <option value="">
-            {suppliersLoading ? "Loading suppliers…" : "All suppliers"}
-          </option>
-          {suppliers.map((supplier) => (
-            <option key={supplier.id} value={supplier.id}>
-              {supplier.name}
-            </option>
-          ))}
-        </SelectInput>
-        <SelectInput
           aria-label="Filter by active status"
           value={filters.activeStatus}
           onChange={(event) =>
@@ -163,11 +141,6 @@ export default function InventoryFilters({
         </SelectInput>
       </div>
 
-      {suppliersError && (
-        <p className="mt-3 text-sm text-rose-700" role="alert">
-          {suppliersError}
-        </p>
-      )}
     </Card>
   );
 }

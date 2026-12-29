@@ -2,7 +2,6 @@ import { signOut, type User } from "firebase/auth";
 import { useMemo, useState } from "react";
 import { useCategories } from "../hooks/useCategories";
 import { useInventory } from "../hooks/useInventory";
-import { useSuppliers } from "../hooks/useSuppliers";
 import {
   createDefaultDailyTransactionFilters,
   createDefaultInventoryFilters,
@@ -37,11 +36,6 @@ export default function Dashboard({ user }: Props) {
     user.uid,
     activePage === "Inventory",
   );
-  const {
-    suppliers,
-    loading: suppliersLoading,
-    error: suppliersError,
-  } = useSuppliers(activePage === "Inventory");
   const {
     items,
     loading: inventoryLoading,
@@ -155,9 +149,6 @@ export default function Dashboard({ user }: Props) {
           <InventoryFilters
             filters={inventoryFilters}
             categories={categoryOptions}
-            suppliers={suppliers}
-            suppliersLoading={suppliersLoading}
-            suppliersError={suppliersError}
             resultCount={filteredInventory.length}
             totalCount={items.length}
             onChange={updateInventoryFilters}

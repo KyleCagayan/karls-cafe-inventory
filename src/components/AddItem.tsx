@@ -18,6 +18,7 @@ export default function AddItem({
 }: AddItemProps) {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState(0);
+  const [lowThreshold, setLowThreshold] = useState(2);
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [newCategory, setNewCategory] = useState("");
   const [addingNewCategory, setAddingNewCategory] = useState(false);
@@ -62,11 +63,12 @@ export default function AddItem({
         category: finalCategory,
         ...(finalCategoryId ? { categoryId: finalCategoryId } : {}),
         unit: "pcs",
-        lowThreshold: 2,
+        lowThreshold,
       });
 
       setName("");
       setQuantity(0);
+      setLowThreshold(2);
       setSelectedCategoryId("");
       setNewCategory("");
       setAddingNewCategory(false);
@@ -104,6 +106,16 @@ export default function AddItem({
             step="1"
             value={quantity}
             onChange={(event) => setQuantity(Number(event.target.value))}
+          />
+        </label>
+        <label className="block space-y-2 text-sm font-medium text-slate-700">
+          Low-stock threshold
+          <TextInput
+            type="number"
+            min="0"
+            step="any"
+            value={lowThreshold}
+            onChange={(event) => setLowThreshold(Number(event.target.value))}
           />
         </label>
         <label className="block space-y-2 text-sm font-medium text-slate-700">
