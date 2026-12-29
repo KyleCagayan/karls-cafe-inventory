@@ -20,12 +20,16 @@ import {
 } from "./businessCalendar";
 import type {
   DailyStockTransaction,
+  InventoryItemEdit,
   StockChangeInput,
   StockTransaction,
   StockTransactionKind,
 } from "../types/dataModels";
 import { requireCurrentUserId } from "./currentUser";
-import { validateStockChange } from "./dataValidation";
+import {
+  validateInventoryItemEdit,
+  validateStockChange,
+} from "./dataValidation";
 import { readInventoryQuantity } from "./inventoryService";
 
 function isStringArray(value: unknown): value is string[] {
@@ -131,6 +135,7 @@ async function commitStockChange(
   quantityChange: number | undefined,
   note?: string,
   targetQuantity?: number,
+  itemUpdates?: Omit<InventoryItemEdit, "quantity">,
 ): Promise<{ dailyRecordId: string; resultingQuantity: number } | null> {
   const currentUserId = requireCurrentUserId();
   const inventoryRef = doc(db, "inventory", inventoryItemId);
@@ -160,7 +165,16 @@ async function commitStockChange(
     if (change === undefined) {
       throw new Error("A stock quantity change is required.");
     }
-    if (change === 0) return;
+    if (change === 0) {
+      if (itemUpdates) {
+        firestoreTransaction.update(inventoryRef, {
+          ...itemUpdates,
+          updatedAt: serverTimestamp(),
+          lastUpdated: serverTimestamp(),
+        });
+      }
+      return;
+    }
 
     const resultingQuantity = previousQuantity + change;
     if (!Number.isFinite(resultingQuantity) || resultingQuantity < 0) {
@@ -217,6 +231,7 @@ async function commitStockChange(
 
     const bounds = getBusinessDayBounds(businessDate);
     firestoreTransaction.update(inventoryRef, {
+      ...itemUpdates,
       quantity: resultingQuantity,
       updatedAt: serverTimestamp(),
       lastUpdated: serverTimestamp(),
@@ -224,7 +239,7 @@ async function commitStockChange(
     });
     firestoreTransaction.set(dailyRecordRef, {
       inventoryItemId,
-      inventoryItemName: inventoryData.name,
+      inventoryItemName: itemUpdates?.name ?? inventoryData.name,
       date: businessDate,
       openingQuantity,
       totalAdded,
@@ -278,6 +293,30 @@ export async function updateInventoryQuantity(
     quantity,
   );
   return result?.dailyRecordId ?? null;
+}
+
+export async function updateInventoryItem(
+  inventoryItemId: string,
+  input: InventoryItemEdit,
+): Promise<void> {
+  if (!inventoryItemId.trim()) {
+    throw new Error("Inventory item ID is required.");
+  }
+  validateInventoryItemEdit(input);
+  await commitStockChange(
+    inventoryItemId,
+    "adjustment",
+    undefined,
+    undefined,
+    input.quantity,
+    {
+      name: input.name.trim(),
+      category: input.category.trim(),
+      unit: input.unit.trim(),
+      lowThreshold: input.lowThreshold,
+      active: input.active,
+    },
+  );
 }
 
 export async function fetchDailyStockTransactions(

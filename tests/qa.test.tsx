@@ -33,6 +33,7 @@ import {
 } from "../src/services/businessCalendar";
 import {
   validateInventoryItem,
+  validateInventoryItemEdit,
   validatePurchaseOrder,
   validatePurchaseOrderItem,
   validateStockChange,
@@ -63,6 +64,7 @@ import {
   applyStockChange,
   fetchDailyStockTransactions,
   fetchStockTransactions,
+  updateInventoryItem,
 } from "../src/services/stockTransactionService";
 import {
   ensureCurrentUserProfile,
@@ -153,6 +155,26 @@ describe("pure validation and calculation checks", () => {
     );
     expect(() =>
       validateInventoryItem(createItemInput({ quantity: -1 })),
+    ).toThrow(/non-negative/);
+    expect(() =>
+      validateInventoryItemEdit({
+        name: "Edited item",
+        category: "QA",
+        quantity: 1.5,
+        unit: "pcs",
+        lowThreshold: 2,
+        active: true,
+      }),
+    ).toThrow(/integer/);
+    expect(() =>
+      validateInventoryItemEdit({
+        name: "Edited item",
+        category: "QA",
+        quantity: 1,
+        unit: "pcs",
+        lowThreshold: -1,
+        active: true,
+      }),
     ).toThrow(/non-negative/);
     expect(() => validateSupplier({ name: " " })).toThrow(
       /Supplier name is required/,
@@ -522,6 +544,47 @@ describe.skipIf(!emulatorsAvailable)("Firebase emulator integration", () => {
       categoryId,
       quantity: 2,
     });
+  });
+
+  it("edits an inventory item without changing its ID and records quantity adjustments", async () => {
+    await createSignedInUser();
+    const itemId = await addInventoryItem(
+      createItemInput({ name: "Original item", quantity: 3 }),
+    );
+    const originalSnapshot = await getDoc(doc(db, "inventory", itemId));
+    const originalLastUpdated = originalSnapshot.data()?.lastUpdated;
+
+    await updateInventoryItem(itemId, {
+      name: "Updated item",
+      category: "Updated category",
+      quantity: 5,
+      unit: "kg",
+      lowThreshold: 4,
+      active: false,
+    });
+
+    const updatedSnapshot = await getDoc(doc(db, "inventory", itemId));
+    expect(updatedSnapshot.exists()).toBe(true);
+    expect(updatedSnapshot.data()).toMatchObject({
+      name: "Updated item",
+      category: "Updated category",
+      quantity: 5,
+      unit: "kg",
+      lowThreshold: 4,
+      active: false,
+    });
+    expect(updatedSnapshot.data()?.lastUpdated?.toMillis()).toBeGreaterThanOrEqual(
+      originalLastUpdated.toMillis(),
+    );
+    expect(await fetchInventory()).toHaveLength(1);
+    expect(await fetchDailyStockTransactions(getBusinessDate())).toMatchObject([
+      {
+        inventoryItemId: itemId,
+        inventoryItemName: "Updated item",
+        adjustmentIncrease: 2,
+        closingQuantity: 5,
+      },
+    ]);
   });
 
   it("rejects missing suppliers and allows inactive items to be discovered", async () => {

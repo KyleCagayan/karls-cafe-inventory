@@ -1,5 +1,6 @@
 import type {
   NewInventoryCategory,
+  InventoryItemEdit,
   NewInventoryItem,
   NewPurchaseOrder,
   NewPurchaseOrderItem,
@@ -62,6 +63,19 @@ export function validateInventoryItem(input: NewInventoryItem): void {
   }
   if (input.active !== undefined && typeof input.active !== "boolean") {
     throw new Error("Active status must be a boolean.");
+  }
+}
+
+export function validateInventoryItemEdit(input: InventoryItemEdit): void {
+  validateInventoryItem(input);
+  if (typeof input.active !== "boolean") {
+    throw new Error("Active status must be a boolean.");
+  }
+  if (!Number.isSafeInteger(input.quantity)) {
+    throw new Error("Quantity must be a non-negative integer.");
+  }
+  if (!Number.isSafeInteger(input.lowThreshold)) {
+    throw new Error("Minimum stock threshold must be a non-negative integer.");
   }
 }
 

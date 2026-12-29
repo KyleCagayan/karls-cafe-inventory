@@ -53,6 +53,13 @@ export interface NewInventoryItem {
   active?: boolean;
 }
 
+export type InventoryItemEdit = Pick<
+  NewInventoryItem,
+  "name" | "category" | "quantity" | "unit" | "lowThreshold"
+> & {
+  active: boolean;
+};
+
 export interface InventoryCategory {
   id: EntityId;
   uid?: EntityId;

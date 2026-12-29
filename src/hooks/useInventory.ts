@@ -36,12 +36,13 @@ export function useInventory() {
     };
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<InventoryItem[] | null> => {
     setLoading(true);
     setError("");
     try {
       const data = await fetchInventory();
       setItems(data);
+      return data;
     } catch (error) {
       console.error("Failed to refresh inventory", error);
       setError(
@@ -49,6 +50,7 @@ export function useInventory() {
           ? `Inventory could not be loaded: ${error.message}`
           : "Inventory could not be loaded.",
       );
+      return null;
     } finally {
       setLoading(false);
     }
