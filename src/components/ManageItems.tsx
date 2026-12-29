@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { updateInventoryItem } from "../services/stockTransactionService";
+import {
+  setInventoryItemActive,
+  updateInventoryItem,
+} from "../services/stockTransactionService";
 import type {
   InventoryItem,
   InventoryItemEdit,
@@ -191,6 +194,39 @@ export default function ManageItems({
     }
   };
 
+  const handleDelete = async () => {
+    if (!selectedItem || saving || !values || !values.active) return;
+    if (
+      !window.confirm(
+        `Delete "${selectedItem.name}"? This deactivates the item and keeps its record and history. Unsaved edits will be discarded.`,
+      )
+    ) {
+      return;
+    }
+
+    setSaving(true);
+    setSaveError("");
+    setSaveNotice("");
+    try {
+      await setInventoryItemActive(selectedItem.id, false);
+      const refreshedItem = await onSaved(selectedItem.id);
+      const savedItem = refreshedItem ?? { ...selectedItem, active: false };
+      const nextValues = { ...formValuesFor(savedItem), active: false };
+      setSelectedItem(savedItem);
+      setValues(nextValues);
+      setInitialValues(nextValues);
+      setSaveNotice("Item deleted from active inventory. Its history was retained.");
+    } catch (deleteFailure: unknown) {
+      setSaveError(
+        deleteFailure instanceof Error
+          ? `Item could not be deleted: ${deleteFailure.message}`
+          : "Item could not be deleted. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <InventoryFilters
@@ -247,6 +283,7 @@ export default function ManageItems({
                     </span>
                     <span className="mt-1 block text-xs text-slate-500">
                       {item.category} · {item.quantity} {item.unit}
+                      {item.active === false ? " · Inactive" : ""}
                     </span>
                   </button>
                 </li>
@@ -379,6 +416,15 @@ export default function ManageItems({
               )}
 
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={saving || !values.active}
+                  onClick={() => void handleDelete()}
+                  className="mr-auto border-rose-200 text-rose-700 hover:bg-rose-50"
+                >
+                  Delete item
+                </Button>
                 <Button
                   type="button"
                   variant="secondary"

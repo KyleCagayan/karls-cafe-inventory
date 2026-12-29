@@ -8,10 +8,14 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ManageItems from "../src/components/ManageItems";
 import { createDefaultInventoryFilters } from "../src/services/inventoryDiscovery";
-import { updateInventoryItem } from "../src/services/stockTransactionService";
+import {
+  setInventoryItemActive,
+  updateInventoryItem,
+} from "../src/services/stockTransactionService";
 import type { InventoryItem } from "../src/types/dataModels";
 
 vi.mock("../src/services/stockTransactionService", () => ({
+  setInventoryItemActive: vi.fn(),
   updateInventoryItem: vi.fn(),
 }));
 
@@ -135,5 +139,25 @@ describe("ManageItems", () => {
     expect(
       (screen.getByLabelText("Item name") as HTMLInputElement).value,
     ).toBe("Changed name");
+  });
+
+  it("deactivates an item after confirmation and retains the selected record", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(setInventoryItemActive).mockResolvedValue();
+    const { onSaved } = renderManageItems();
+
+    fireEvent.click(screen.getByRole("button", { name: /Whole milk/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete item" }));
+
+    await waitFor(() => {
+      expect(setInventoryItemActive).toHaveBeenCalledWith("milk-id", false);
+    });
+    expect(onSaved).toHaveBeenCalledOnce();
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "Item deleted from active inventory.",
+    );
+    expect(
+      (screen.getByLabelText("Active item") as HTMLInputElement).checked,
+    ).toBe(false);
   });
 });

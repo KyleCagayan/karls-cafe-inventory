@@ -319,6 +319,31 @@ export async function updateInventoryItem(
   );
 }
 
+export async function setInventoryItemActive(
+  inventoryItemId: string,
+  active: boolean,
+): Promise<void> {
+  if (!inventoryItemId.trim()) {
+    throw new Error("Inventory item ID is required.");
+  }
+  if (typeof active !== "boolean") {
+    throw new Error("Active status must be a boolean.");
+  }
+  requireCurrentUserId();
+  const inventoryRef = doc(db, "inventory", inventoryItemId);
+  await runTransaction(db, async (firestoreTransaction) => {
+    const inventorySnapshot = await firestoreTransaction.get(inventoryRef);
+    if (!inventorySnapshot.exists()) {
+      throw new Error(`Inventory item ${inventoryItemId} does not exist.`);
+    }
+    firestoreTransaction.update(inventoryRef, {
+      active,
+      updatedAt: serverTimestamp(),
+      lastUpdated: serverTimestamp(),
+    });
+  });
+}
+
 export async function fetchDailyStockTransactions(
   date: string,
 ): Promise<DailyStockTransaction[]> {

@@ -64,6 +64,7 @@ import {
   applyStockChange,
   fetchDailyStockTransactions,
   fetchStockTransactions,
+  setInventoryItemActive,
   updateInventoryItem,
 } from "../src/services/stockTransactionService";
 import {
@@ -585,6 +586,25 @@ describe.skipIf(!emulatorsAvailable)("Firebase emulator integration", () => {
         closingQuantity: 5,
       },
     ]);
+  });
+
+  it("deactivates and reactivates an item without changing its quantity", async () => {
+    await createSignedInUser();
+    const itemId = await addInventoryItem(
+      createItemInput({ name: "Toggle status item", quantity: 3 }),
+    );
+
+    await setInventoryItemActive(itemId, false);
+    expect((await fetchInventory()).find(({ id }) => id === itemId)).toMatchObject({
+      active: false,
+      quantity: 3,
+    });
+
+    await setInventoryItemActive(itemId, true);
+    expect((await fetchInventory()).find(({ id }) => id === itemId)).toMatchObject({
+      active: true,
+      quantity: 3,
+    });
   });
 
   it("rejects missing suppliers and allows inactive items to be discovered", async () => {
